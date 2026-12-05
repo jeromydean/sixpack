@@ -6787,12 +6787,6 @@
       "required": true
     },
     {
-      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/IDE/IDE98/resources/1033/VSMENU.CTM",
-      "sha256": "f0bccbe2358cf41b40d30b6738780036e640d269f7d0d87146cc71c31628defe",
-      "size": 211388,
-      "required": true
-    },
-    {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/IDE/IDE98/resources/1033/VSPKGUI.DLL",
       "sha256": "bc7e268777ff8304c6de6c691edc3fb3e1305d6f89069b51aa1834eb93e230db",
       "size": 506368,

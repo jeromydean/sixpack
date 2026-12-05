@@ -64,6 +64,7 @@ public class CoreTests
     Assert.Contains(inventory.Entries, entry => EmptyFiles.CanCreate(entry) && entry.Required);
     Assert.All(inventory.Entries.Where(entry => entry.Size == 0), entry => Assert.True(EmptyFiles.CanCreate(entry)));
     Assert.DoesNotContain(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/Setup/1033/setup.stf");
+    Assert.DoesNotContain(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/IDE/IDE98/resources/1033/VSMENU.CTM");
     string[] defaultDatabase =
     [
       "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/a/aaaaaaaa",
