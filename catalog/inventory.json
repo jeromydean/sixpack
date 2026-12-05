@@ -7112,7 +7112,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/EESWT.DLL",
-      "sha256": "4c9fb4f5823228ed617c4fac21993b4c5367f5fcf053a469bef06cb7fa27001f",
+      "sha256": "89d8692e6046e5e0f813999fa8d842451e9cf07c88b2ad5edc86ad6fc0980f3a",
       "size": 28750,
       "required": true
     },
@@ -7172,7 +7172,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/ATLWIZ.AWX",
-      "sha256": "4a105ae5eee815677630e12f27dacf9a09f2fdc373075e3875385c7707ffca88",
+      "sha256": "b531c892b9671acbd032bfcb72a38930d6420a9a8cb84b4e093775c584a1e0ca",
       "size": 127048,
       "required": true
     },
@@ -7202,13 +7202,13 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/CONWZ.AWX",
-      "sha256": "527fb9fc8816d18152da7da8d057a4b7adfbe8606e57a5aec4e06ac49360bb5b",
+      "sha256": "9f3793a50a197341275c48f4f3ed4c8254a7d2d9b08eb76d62e2235bd52a663e",
       "size": 61511,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/CRESTYP.AWX",
-      "sha256": "f8217ed3d99ea71086cf74d2edd9ef5170c6cdd558449626830d6831f4e6160b",
+      "sha256": "533d739de29d1ad99c5738fe636164bf303985a915f0fa58cfabbc418f86f54a",
       "size": 360522,
       "required": true
     },
@@ -7298,7 +7298,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/DEVHELP.PKG",
-      "sha256": "23f68c6417dcf78c26bad4fbcdb2c25e8553804115ad7cedc66518b8d7ecc551",
+      "sha256": "5dcfcdaf80dedf9092405203dd7c4fb67a1f860c0afd137561dade96a3d9c861",
       "size": 28748,
       "required": true
     },
@@ -7352,7 +7352,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/DLLWZ.AWX",
-      "sha256": "f1544ff801604e259e00ea9d7926a47d139b19713984f8bb462b852cad08aa97",
+      "sha256": "e7a846e4997b903e53149da5d3a17a1b125f98f8af6076dc61c320e04e4e340a",
       "size": 57415,
       "required": true
     },
@@ -7370,13 +7370,13 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/EXEWZ.AWX",
-      "sha256": "5369264722605fd27beb712a0c4619105fe18f7859a3e5930e0d806140560f8c",
+      "sha256": "bc24ab324b4898f29b91c765f9a8cb2e6372638423ad16223edb5f862cd70694",
       "size": 69703,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/GENWZ.AWX",
-      "sha256": "584a2a565982d9ecabdef40b468d787481c8952333751767248c10a9fa15744c",
+      "sha256": "6014b854d3f1711324d2a855a9493a44a73cfa908731577817a224a3971fdef9",
       "size": 32839,
       "required": true
     },
@@ -7412,13 +7412,13 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/LIBWZ.AWX",
-      "sha256": "c6aae364e08d1a826b25c7da8eb3ccbc0c21105a000c53d06849c5b32c279da9",
+      "sha256": "8e9852ba8774331b13ce58efeb1b80f3133548f0378b0a8d24e18ce63d6e0d47",
       "size": 57415,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/MAKWZ.AWX",
-      "sha256": "ad639dcd292cd1640066f36be0d84b30ccc8a4ee54e836712cd6fd21a5f45f40",
+      "sha256": "c5ef4ae4bc4ce5284d6d507319a46c1c5e1e58d8a6b6688517b45e59c9ec782f",
       "size": 57415,
       "required": true
     },
@@ -7694,13 +7694,13 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/MSENC10.DLL",
-      "sha256": "346b0d4ecfe78277867543d50f4d91e1a9d86ea32c6cb2566eec1a2e8f69ffc6",
+      "sha256": "bc7c05c302d690f2b731b7eb58946762339def118588422e8e9772984b63d082",
       "size": 61499,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/MSOBJ10.DLL",
-      "sha256": "8db20cb471fb9458315e24cba1df2c168176085aad64aba1964d9511ed6e6f17",
+      "sha256": "aba45ffeec3e1c8b4ec5ce9df5cb8c9def6cbda8066be78123f438b6f768c389",
       "size": 57405,
       "required": true
     },
@@ -7712,25 +7712,25 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/MSVCMON.EXE",
-      "sha256": "0e730c2f200d75784a93cfdb0e41fb694f336aa9bb555a23d989446e09f607b3",
+      "sha256": "6ac2d68f0657039ee25b997f44b152c4fe21b64284c43560c4bae10f3fe7e29a",
       "size": 24651,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/NMSQL.DLL",
-      "sha256": "aed2cdd0171af833bd09d456d47585d8a7abc9fa27b0f51d864dd0b082e28995",
+      "sha256": "994d7b98afc01e7358a8eea5052b1f06c6ce252a352ed0ba9f825360bc05615a",
       "size": 28747,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/NSODBC.DLL",
-      "sha256": "ec46be6d6158701535f14ed6c99f73afabc1e7b39de2954529071393a6a3da07",
+      "sha256": "f85524bdc8b691a0b4d232419b0805d37511486eeda48a8358d5424c1d4c1ca5",
       "size": 110670,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/RC.EXE",
-      "sha256": "e8a29bdb08b9b5c1269a8094bd38ac95c27c02a072ca79e4d226bc0774b63dcf",
+      "sha256": "582d0e68739b1128199d0ffc12eb62f48a17a3216a791fd6be948ff9e2eb2ffa",
       "size": 7440,
       "required": true
     },
@@ -7742,19 +7742,19 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/RCDLL.DLL",
-      "sha256": "43c4b8890d72576e5398a73c66d3a871ec8722847cafc667dfd41b681a25e981",
+      "sha256": "5932342fc326b056988cebc710b414592b81c9ba18b9ae247b838a6021f2e434",
       "size": 107792,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/RCXDTI.DLL",
-      "sha256": "ea880b3691cb433a53cfb27e213762b2657868f53439525461d28ad48d6eb49e",
+      "sha256": "c8cc724adff62f1de45d4ed7b4f8550f292fa57148f226fff28d8389742af90a",
       "size": 28740,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/SETUPDBG.EXE",
-      "sha256": "7703cfd093b979ab0dfa016719f9bee23d0cea61f3f454d6054985c4462cd69a",
+      "sha256": "10abd32eac0c7d4ddd16a0e0421e1608e37feb368e6ad1bdda9841739442b4b3",
       "size": 126464,
       "required": true
     },
@@ -7790,7 +7790,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/TLLOC.DLL",
-      "sha256": "7bd7dafc18d3b16b6636024723f01af23e3acf68ffd6140a1e3b1ef0588e3f8f",
+      "sha256": "7b53a971038a85a2c58001265b0147c07680575f3ab494249035b25dfa1a5117",
       "size": 24623,
       "required": true
     },
@@ -13658,7 +13658,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/BSCMAKE.EXE",
-      "sha256": "c8b697efdc1ed26bb02f688b6653940db1777319a98d667f067ea63f07b81e59",
+      "sha256": "33aef94e2b2e6338599f6ae469caf94e79b57a644462c0f32312a369a162b21c",
       "size": 77886,
       "required": true
     },
@@ -13688,7 +13688,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/CVPACK.EXE",
-      "sha256": "bd2ba0fc9ca26025cd0b927433fff756ada4b858c841b4857ae0df7e34c805a5",
+      "sha256": "c4377a9fd9708acdcf678957a2c35ac84d2a6d99d7f178cd5ab82f202cb29058",
       "size": 81979,
       "required": true
     },
@@ -13700,13 +13700,13 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/DUMPBIN.EXE",
-      "sha256": "d02c28d4aedb74c8d942c84cc916995904a2aa749f0575f994789b0de2630d59",
+      "sha256": "6d3b01265e290927b1638442e2b831e2252cf015fbe3dac3a81fcda6bbee9599",
       "size": 16440,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/EDITBIN.EXE",
-      "sha256": "be397715a5e8a2c8245f2856097ccb5c80160b6ae7ad2aaac5273dbb4f30d98e",
+      "sha256": "e6d07f00e1279254b299528806164e59176f1554fb08a1074da7c1f6577a9ef4",
       "size": 16440,
       "required": true
     },
@@ -13742,7 +13742,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/LIB.EXE",
-      "sha256": "2a2b5c23b1ca784f6b62fdd2e9d29ce10bc85e95f47117bda03767f02d68f2f6",
+      "sha256": "35aa049482a40f3ce04028200151cd6f1d417dc50de6bc7951e310654f167df9",
       "size": 16436,
       "required": true
     },
@@ -13754,13 +13754,13 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/MAPSYM.EXE",
-      "sha256": "74b1abb0a1fe78b2aef9a84650bdc56550a602523558b6a05ef667b3d2eafd3d",
+      "sha256": "ae62d3d302da954d8f7111487b3eccbfc78eedc9c89b39079b6ca0a80d7fb446",
       "size": 39184,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/MC.EXE",
-      "sha256": "68d40335af861b1376d0b3ecd1a61496ce0a96e77fcf7e0fa922fffec94399a6",
+      "sha256": "8444670d6bd6c5fc61a8cc5ba7fce3a72cb3e655740886d7a7badcad5cca31e7",
       "size": 25872,
       "required": true
     },
@@ -13772,13 +13772,13 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/MIDL.EXE",
-      "sha256": "275b5b5c30620c4a6eecaae91292af954fb4dea3861e2fabd9b932f9d174259a",
+      "sha256": "f5fce13d4a6c5ce0cf9ab9cebb70fcdc49d9c12d6556c2ce3450e6fdb0209656",
       "size": 673616,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/MKTYPLIB.EXE",
-      "sha256": "e043313f10719a6a5f551b9bb142fd1f4ecdc46b775df4422a6a46b8da15986d",
+      "sha256": "dac0c47cfecc66d8859a65aae7bfa0bbff9b0c896f323e325ecd8576236dde2e",
       "size": 91136,
       "required": true
     },
@@ -13796,7 +13796,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/MSOBJ10.DLL",
-      "sha256": "8db20cb471fb9458315e24cba1df2c168176085aad64aba1964d9511ed6e6f17",
+      "sha256": "aba45ffeec3e1c8b4ec5ce9df5cb8c9def6cbda8066be78123f438b6f768c389",
       "size": 57405,
       "required": true
     },
@@ -13814,25 +13814,25 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/PLIST.EXE",
-      "sha256": "4cfab077da8c72e6df457eb62579cfc12ed0eb5c2d06e996db78a68ae23b748f",
+      "sha256": "6178ed9586f2f253e7c71a20abe0935546104e53cf9ccf705efde3d4ecb22b71",
       "size": 61498,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/PREP.EXE",
-      "sha256": "413ff3e79d8213210697a8cb045db8afd117f9dc5c9d9c6e93737e288bd39e37",
+      "sha256": "ab2599f3e4516805fad2ba6c10cec651d971997a45f220968817aebe3a50112c",
       "size": 77880,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/PROFILE.DLL",
-      "sha256": "8806db034c5524e7d06a94ec1f13c3d16444e2cf85fc9b000089c7403ae1d043",
+      "sha256": "777228b3d1f641885619732247e62dfff7cde9699aff441d6ac9dccc45b59c7b",
       "size": 94270,
       "required": true
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/PROFILE.EXE",
-      "sha256": "9683d807c39a8ba3e5b706bdb127e5ef6a7ade61421b5be829dd5ab4d0671fc9",
+      "sha256": "6896e3ccfb425d5631cb32df17472b891529274488e5019047eb1810001b7301",
       "size": 41022,
       "required": true
     },
@@ -13850,7 +13850,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/REBASE.EXE",
-      "sha256": "d75a20663cf9841696cda911d002678800f7ab4344a17071b65ee9b477508d8b",
+      "sha256": "9386fd4597ea81ace760b2fe3d476708b20e19684f24384d13a56def053eb75f",
       "size": 59664,
       "required": true
     },
