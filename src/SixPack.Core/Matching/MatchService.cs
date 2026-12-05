@@ -43,8 +43,23 @@ public sealed class MatchService : IMatchService
     }
 
     Dictionary<string, Queue<InventoryEntry>> remaining = new(StringComparer.OrdinalIgnoreCase);
+    List<InventoryEntry> found = [];
+    int foundRequired = 0;
+    int createdEmpty = 0;
     foreach (InventoryEntry entry in _inventory.Entries)
     {
+      if (EmptyFiles.CanCreate(entry))
+      {
+        if (entry.Required)
+        {
+          found.Add(entry);
+          foundRequired++;
+          createdEmpty++;
+        }
+
+        continue;
+      }
+
       if (!remaining.TryGetValue(entry.Sha256, out Queue<InventoryEntry>? queue))
       {
         queue = new Queue<InventoryEntry>();
@@ -55,10 +70,8 @@ public sealed class MatchService : IMatchService
     }
 
     DropRemovedSources(sourcePaths);
-    List<InventoryEntry> found = [];
     List<string> unexpected = [];
     int completed = 0;
-    int foundRequired = 0;
     long lastReport = 0;
     object gate = new();
     List<PendingSource> pending = [];
@@ -120,6 +133,10 @@ public sealed class MatchService : IMatchService
     string message = missingRequired.Count == 0
       ? "Every required file was found."
       : $"{missingRequired.Count} required file{(missingRequired.Count == 1 ? "" : "s")} still missing.";
+    if (createdEmpty > 0)
+    {
+      message += $" SixPack creates {createdEmpty:N0} zero-length file{(createdEmpty == 1 ? "" : "s")} instead of searching your sources for them.";
+    }
 
     return new MatchResult(
       InventoryPublished: true,
@@ -186,6 +203,11 @@ public sealed class MatchService : IMatchService
 
     void Note(string relativePath, string hash)
     {
+      if (EmptyFiles.IsEmptyHash(hash))
+      {
+        return;
+      }
+
       if (remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue) && queue.Count > 0)
       {
         InventoryEntry match = queue.Dequeue();

@@ -24,6 +24,8 @@ public class CoreTests
       && entry.Size == 6186
       && entry.Required);
     Assert.Contains(inventory.Entries, entry => entry.RelativePath.StartsWith("Common Programs/", StringComparison.Ordinal) && !entry.Required);
+    Assert.Contains(inventory.Entries, entry => EmptyFiles.CanCreate(entry) && entry.Required);
+    Assert.All(inventory.Entries.Where(entry => entry.Size == 0), entry => Assert.True(EmptyFiles.CanCreate(entry)));
     Assert.DoesNotContain(inventory.Entries, entry => entry.RelativePath.Contains("%20", StringComparison.Ordinal));
     Assert.DoesNotContain(inventory.Entries, entry => entry.RelativePath.Contains('\\'));
     Assert.All(inventory.Entries, entry => Assert.Equal(64, entry.Sha256.Length));
@@ -92,6 +94,41 @@ public class CoreTests
       Assert.Equal(1, result.FoundRequiredCount);
       Assert.Contains(result.Missing, entry => entry.RelativePath == "missing.txt");
       Assert.Contains("extra.txt", result.Unexpected);
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
+  public void Match_creates_zero_length_files_instead_of_searching_for_them()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-empty-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    try
+    {
+      File.WriteAllBytes(Path.Combine(root, "MSCREATE.DIR"), []);
+      string empty;
+      using (MemoryStream stream = new())
+      {
+        empty = new Sha256FileHasher().Hash(stream);
+      }
+
+      Assert.Equal(EmptyFiles.Sha256, empty);
+      MemoryInventory inventory = new(
+      [
+        new InventoryEntry("VB98/Template/MSCREATE.DIR", empty, 0, true),
+        new InventoryEntry("VB98/New Query.dtq", empty, 0, true),
+        new InventoryEntry("VB98/readme.txt", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 4, true),
+      ]);
+      MatchService match = new(new SevenZipSourceOpener(), new Sha256FileHasher(), inventory);
+      MatchResult result = match.Match([root]);
+      Assert.Equal(2, result.FoundRequiredCount);
+      Assert.DoesNotContain(result.Missing, entry => entry.Size == 0);
+      Assert.Contains(result.Missing, entry => entry.RelativePath == "VB98/readme.txt");
+      Assert.Empty(result.Unexpected);
+      Assert.Contains("zero-length", result.Message, StringComparison.Ordinal);
     }
     finally
     {
