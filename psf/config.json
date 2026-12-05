@@ -1,0 +1,128 @@
+{
+  "applications": [
+    {
+      "id": "VBSix",
+      "executable": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\VB98\\VB6.exe",
+      "workingDirectory": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\VB98"
+    },
+    {
+      "id": "MSDEV",
+      "executable": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\Common\\MSDev98\\Bin\\MSDEV.exe",
+      "workingDirectory": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\Common\\MSDev98\\Bin"
+    },
+    {
+      "id": "MSVM",
+      "executable": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\Common\\Tools\\VS-Ent98\\vmodeler\\MSVM.exe",
+      "workingDirectory": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\Common\\Tools\\VS-Ent98\\vmodeler"
+    }
+  ],
+  "processes": [
+    {
+      "executable": "PsfLauncher32.exe"
+    },
+    {
+      "executable": "MSDEV",
+      "fixups": [
+        {
+          "dll": "MsdevResourceFixup32.dll"
+        }
+      ]
+    },
+    {
+      "executable": "MSVM",
+      "fixups": [
+        {
+          "dll": "RegLegacyFixups32.dll",
+          "config": [
+            {
+              "type": "ModifyKeyAccess",
+              "remediation": [
+                {
+                  "type": "ModifyKeyAccess",
+                  "hive": "HKCU",
+                  "patterns": [
+                    "^Software\\\\Microsoft\\\\Visual Modeler.*",
+                    "^Software\\\\BasicScript Program Settings.*"
+                  ],
+                  "access": "Full2MaxAllowed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "executable": "VB6",
+      "fixups": [
+        {
+          "dll": "OleRegistryReadFixup32.dll"
+        },
+        {
+          "dll": "RegLegacyFixups32.dll",
+          "config": [
+            {
+              "type": "ModifyKeyAccess",
+              "remediation": [
+                {
+                  "type": "ModifyKeyAccess",
+                  "hive": "HKCU",
+                  "patterns": [
+                    "^Software\\\\Classes\\\\Office\\.SharedMemory\\.1$",
+                    "^Software\\\\Classes\\\\WOW6432Node\\\\CLSID\\\\\\{000c0114-0000-0000-c000-000000000046\\}$",
+                    "^Software\\\\Classes\\\\WOW6432Node\\\\Interface\\\\\\{000c0114-0000-0000-c000-000000000046\\}$",
+                    "^Software\\\\Classes\\\\WOW6432Node\\\\Interface\\\\\\{000c0119-0000-0000-c000-000000000046\\}$",
+                    "^Software\\\\Classes\\\\WOW6432Node\\\\Interface\\\\\\{000c0503-0000-0000-c000-000000000046\\}$",
+                    "^Software\\\\Classes\\\\WOW6432Node\\\\Interface\\\\\\{000c0507-0000-0000-c000-000000000046\\}$"
+                  ],
+                  "access": "Full2R"
+                },
+                {
+                  "type": "ModifyKeyAccess",
+                  "hive": "HKLM",
+                  "patterns": [
+                    "^SOFTWARE\\\\Classes\\\\Office\\.SharedMemory\\.1$",
+                    "^SOFTWARE\\\\Classes\\\\WOW6432Node\\\\CLSID\\\\\\{000c0114-0000-0000-c000-000000000046\\}$",
+                    "^SOFTWARE\\\\Classes\\\\WOW6432Node\\\\Interface\\\\\\{000c0114-0000-0000-c000-000000000046\\}$",
+                    "^SOFTWARE\\\\Classes\\\\WOW6432Node\\\\Interface\\\\\\{000c0119-0000-0000-c000-000000000046\\}$",
+                    "^SOFTWARE\\\\Classes\\\\WOW6432Node\\\\Interface\\\\\\{000c0503-0000-0000-c000-000000000046\\}$",
+                    "^SOFTWARE\\\\Classes\\\\WOW6432Node\\\\Interface\\\\\\{000c0507-0000-0000-c000-000000000046\\}$"
+                  ],
+                  "access": "Full2R"
+                },
+                {
+                  "type": "ModifyKeyAccess",
+                  "hive": "HKCU",
+                  "patterns": [
+                    "^Software\\\\Microsoft\\\\Visual Basic.*",
+                    "^Software\\\\Microsoft\\\\Data Access.*",
+                    "^Software\\\\Classes\\\\.*"
+                  ],
+                  "access": "Full2MaxAllowed"
+                },
+                {
+                  "type": "ModifyKeyAccess",
+                  "hive": "HKLM",
+                  "patterns": [
+                    "^SOFTWARE\\\\Classes\\\\.*",
+                    "^SOFTWARE\\\\Microsoft\\\\Data Access.*",
+                    "^SOFTWARE\\\\Microsoft\\\\OLE.*",
+                    "^SOFTWARE\\\\Wow6432Node\\\\Microsoft\\\\Visual Basic.*"
+                  ],
+                  "access": "Full2MaxAllowed"
+                },
+                {
+                  "type": "FakeDelete",
+                  "hive": "HKCU",
+                  "patterns": [
+                    "^Software\\\\Microsoft\\\\Visual Basic.*"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

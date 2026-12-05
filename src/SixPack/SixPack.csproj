@@ -23,6 +23,7 @@
 
   <Import Project="..\SevenZipRuntime.targets" />
   <Import Project="..\SdkPackagingTools.targets" />
+  <Import Project="..\PsfRuntime.targets" />
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.1" />

@@ -3,6 +3,7 @@ using SixPack.Core.Certificates;
 using SixPack.Core.Hashing;
 using SixPack.Core.Inventory;
 using SixPack.Core.Matching;
+using SixPack.Core.Packaging;
 using SixPack.Core.Settings;
 using SixPack.Sources.SevenZip;
 using SixPack.ViewModels;
@@ -23,6 +24,7 @@ public static class AppServices
     services.AddSingleton<IInventory, CatalogInventory>();
     services.AddSingleton<IMatchService, MatchService>();
     services.AddSingleton<ICertificateService, CertificateService>();
+    services.AddSingleton<IPackageBuilder, PackageBuilder>();
     services.AddSingleton<AvaloniaDialogService>();
     services.AddSingleton<IDialogService>(provider => provider.GetRequiredService<AvaloniaDialogService>());
     services.AddSingleton<IWizardNavigator, WizardNavigator>();

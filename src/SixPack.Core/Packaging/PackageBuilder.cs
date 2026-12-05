@@ -1,0 +1,593 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using SixPack.Core.Hashing;
+using SixPack.Core.Inventory;
+using SixPack.Core.Matching;
+using SixPack.Core.Sources;
+
+namespace SixPack.Core.Packaging;
+
+public sealed class PackageBuilder : IPackageBuilder
+{
+  private static readonly string[] PsfFileNames =
+  [
+    "PsfLauncher32.exe",
+    "PsfRunDll32.exe",
+    "PsfRuntime32.dll",
+    "RegLegacyFixups32.dll",
+    "OleRegistryReadFixup32.dll",
+    "MsdevResourceFixup32.dll",
+    "config.json",
+  ];
+
+  private readonly ISourceOpener _sources;
+  private readonly IFileHasher _hasher;
+  private readonly IInventory _inventory;
+  private readonly InstalledWindowsFiles _windows;
+
+  public PackageBuilder(ISourceOpener sources, IFileHasher hasher, IInventory inventory)
+    : this(sources, hasher, inventory, new InstalledWindowsFiles())
+  {
+  }
+
+  public PackageBuilder(ISourceOpener sources, IFileHasher hasher, IInventory inventory, InstalledWindowsFiles windows)
+  {
+    _sources = sources;
+    _hasher = hasher;
+    _inventory = inventory;
+    _windows = windows;
+  }
+
+  public PackageBuildResult Build(PackageBuildRequest request, IProgress<string>? progress = null)
+  {
+    if (!_inventory.IsPublished)
+    {
+      throw new InvalidOperationException("The catalog is not published.");
+    }
+
+    if (string.IsNullOrWhiteSpace(request.OutputDirectory))
+    {
+      throw new ArgumentException("The output folder is required.", nameof(request));
+    }
+
+    string output = Path.GetFullPath(request.OutputDirectory);
+    string layout = Path.Combine(output, "layout");
+    Directory.CreateDirectory(output);
+    if (Directory.Exists(layout))
+    {
+      Directory.Delete(layout, recursive: true);
+    }
+
+    Directory.CreateDirectory(layout);
+    LayoutWork work = new();
+    WriteGenerated(layout, work);
+    CopySources(layout, request.SourcePaths, work, progress);
+    work.Written += CopyWindows(layout, work);
+    progress?.Report("Writing the manifest, registry, and tile images.");
+    WritePackageFiles(layout, request);
+    List<InventoryEntry> missing = MissingRequired(work);
+    List<string> manifestGaps = MissingManifestFiles(layout);
+    string? package = null;
+    bool signed = false;
+    if (request.Pack && missing.Count == 0 && manifestGaps.Count == 0)
+    {
+      progress?.Report("Packing the MSIX.");
+      package = Pack(output, layout);
+      if (!string.IsNullOrWhiteSpace(request.PfxPath))
+      {
+        progress?.Report("Signing the MSIX.");
+        Sign(package, request.PfxPath, request.PfxPassword);
+        signed = true;
+      }
+    }
+
+    string message = Describe(layout, package, signed, work.Written, missing, manifestGaps);
+    return new PackageBuildResult(layout, package, message, work.Written, missing);
+  }
+
+  private void WriteGenerated(string layout, LayoutWork work)
+  {
+    foreach (InventoryEntry entry in _inventory.Entries)
+    {
+      if (EmptyFiles.CanCreate(entry))
+      {
+        WriteBytes(layout, entry.RelativePath, []);
+        work.Written++;
+        continue;
+      }
+
+      byte[]? created = CreatedContent(entry);
+      if (created is not null)
+      {
+        WriteBytes(layout, entry.RelativePath, created);
+        work.Written++;
+        continue;
+      }
+
+      string key = entry.Sha256.ToLowerInvariant();
+      if (!work.Pending.TryGetValue(key, out List<InventoryEntry>? list))
+      {
+        list = [];
+        work.Pending.Add(key, list);
+      }
+
+      list.Add(entry);
+    }
+
+    work.PendingHashes = work.Pending.Count;
+  }
+
+  private void CopySources(string layout, IReadOnlyList<string> sourcePaths, LayoutWork work, IProgress<string>? progress)
+  {
+    string tempRoot = Path.Combine(Path.GetTempPath(), "sixpack-layout-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(tempRoot);
+    try
+    {
+      foreach (string source in sourcePaths)
+      {
+        if (string.IsNullOrWhiteSpace(source))
+        {
+          continue;
+        }
+
+        SourceDescription description = _sources.Describe(source);
+        if (description.Kind == SourceKind.Missing)
+        {
+          throw new InvalidOperationException($"Source was not found: {source}");
+        }
+
+        progress?.Report($"Reading {source}");
+        _sources.ReadEach(
+          source,
+          (_, stream) => CopyToSpool(stream, tempRoot, work),
+          (_, spool) =>
+          {
+            if (spool is null)
+            {
+              return;
+            }
+
+            try
+            {
+              work.Written += Place(layout, spool.Hash, spool.Path, work);
+            }
+            finally
+            {
+              TryDelete(spool.Path);
+            }
+          });
+      }
+    }
+    finally
+    {
+      try
+      {
+        if (Directory.Exists(tempRoot))
+        {
+          Directory.Delete(tempRoot, recursive: true);
+        }
+      }
+      catch (IOException)
+      {
+      }
+    }
+  }
+
+  private int CopyWindows(string layout, LayoutWork work)
+  {
+    int written = 0;
+    List<InventoryEntry> snapshot = work.Pending.SelectMany(pair => pair.Value).ToList();
+    foreach (InventoryEntry entry in snapshot)
+    {
+      if (!work.Pending.ContainsKey(entry.Sha256))
+      {
+        continue;
+      }
+
+      if (InstalledWindowsFiles.IsControlBackup(entry.RelativePath))
+      {
+        continue;
+      }
+
+      foreach (string candidate in _windows.Candidates(entry.RelativePath))
+      {
+        if (!File.Exists(candidate))
+        {
+          continue;
+        }
+
+        string hash;
+        using (FileStream stream = File.OpenRead(candidate))
+        {
+          hash = _hasher.Hash(stream);
+        }
+
+        if (hash.Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+          written += Place(layout, hash, candidate, work);
+          break;
+        }
+      }
+    }
+
+    List<InventoryEntry> backups = work.Pending
+      .SelectMany(pair => pair.Value)
+      .Where(entry => InstalledWindowsFiles.IsControlBackup(entry.RelativePath))
+      .ToList();
+    foreach (InventoryEntry entry in backups)
+    {
+      string? source = _windows.ControlBackup(entry.RelativePath);
+      if (source is null || !File.Exists(source))
+      {
+        continue;
+      }
+
+      WritePayload(layout, entry.RelativePath, source);
+      RemoveEntry(work, entry);
+      written++;
+    }
+
+    return written;
+  }
+
+  private static void WritePackageFiles(string layout, PackageBuildRequest request)
+  {
+    string manifestPath = Path.Combine(layout, "AppxManifest.xml");
+    using (Stream stream = PackageManifestTemplate.Open())
+    {
+      PackageManifestEditor.Write(stream, manifestPath, request.Publisher);
+    }
+
+    CopyStream(PackageHiveTemplates.OpenRegistry(), Path.Combine(layout, "Registry.dat"));
+    CopyStream(PackageHiveTemplates.OpenUser(), Path.Combine(layout, "User.dat"));
+    CopyStream(PackageHiveTemplates.OpenUserClasses(), Path.Combine(layout, "UserClasses.dat"));
+    string manifest = File.ReadAllText(manifestPath);
+    using (Stream logo = LogoTiles.Open())
+    {
+      LogoTiles.WriteAssets(Path.Combine(layout, "Assets"), logo, AssetNames(manifest));
+    }
+
+    string psfDirectory = request.PsfDirectory ?? Path.Combine(AppContext.BaseDirectory, "psf");
+    CopyPsf(psfDirectory, layout);
+  }
+
+  private HashedCopy? CopyToSpool(Stream stream, string tempRoot, LayoutWork work)
+  {
+    if (Volatile.Read(ref work.PendingHashes) == 0)
+    {
+      return null;
+    }
+
+    string path = Path.Combine(tempRoot, Guid.NewGuid().ToString("n"));
+    try
+    {
+      using SHA256 sha = SHA256.Create();
+      using (FileStream output = File.Create(path))
+      {
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+          sha.TransformBlock(buffer, 0, read, null, 0);
+          output.Write(buffer, 0, read);
+        }
+
+        sha.TransformFinalBlock([], 0, 0);
+      }
+
+      string hash = Convert.ToHexString(sha.Hash!).ToLowerInvariant();
+      return new HashedCopy(hash, path);
+    }
+    catch
+    {
+      TryDelete(path);
+      throw;
+    }
+  }
+
+  private static int Place(string layout, string hash, string spool, LayoutWork work)
+  {
+    if (!work.Pending.TryGetValue(hash, out List<InventoryEntry>? entries))
+    {
+      return 0;
+    }
+
+    foreach (InventoryEntry entry in entries)
+    {
+      WritePayload(layout, entry.RelativePath, spool);
+    }
+
+    int count = entries.Count;
+    work.Pending.Remove(hash);
+    Interlocked.Decrement(ref work.PendingHashes);
+    return count;
+  }
+
+  private static void RemoveEntry(LayoutWork work, InventoryEntry entry)
+  {
+    if (!work.Pending.TryGetValue(entry.Sha256, out List<InventoryEntry>? list))
+    {
+      return;
+    }
+
+    list.Remove(entry);
+    if (list.Count == 0)
+    {
+      work.Pending.Remove(entry.Sha256);
+      Interlocked.Decrement(ref work.PendingHashes);
+    }
+  }
+
+  private static byte[]? CreatedContent(InventoryEntry entry)
+  {
+    foreach (CreatedFiles.CreatedFile file in CreatedFiles.Files)
+    {
+      if (file.Size == entry.Size && file.Sha256.Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
+      {
+        return file.Content;
+      }
+    }
+
+    return null;
+  }
+
+  private static void WritePayload(string layout, string relativePath, string sourcePath)
+  {
+    string destination = VfsPath(layout, relativePath);
+    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+    if (!NeedsInstalledText(relativePath))
+    {
+      File.Copy(sourcePath, destination, overwrite: true);
+      return;
+    }
+
+    byte[] bytes = File.ReadAllBytes(sourcePath);
+    string text = Encoding.Latin1.GetString(bytes);
+    string updated = InstalledIniText.Apply(relativePath, text);
+    File.WriteAllBytes(destination, Encoding.Latin1.GetBytes(updated));
+  }
+
+  private static void WriteBytes(string layout, string relativePath, byte[] content)
+  {
+    string destination = VfsPath(layout, relativePath);
+    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+    File.WriteAllBytes(destination, content);
+  }
+
+  private static string VfsPath(string layout, string relativePath)
+  {
+    string trimmed = relativePath.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+    return Path.Combine(layout, "VFS", trimmed);
+  }
+
+  private static bool NeedsInstalledText(string relativePath)
+  {
+    string normalized = relativePath.Replace('\\', '/');
+    if (normalized.EndsWith("/vmodeler/ROSE.INI", StringComparison.OrdinalIgnoreCase))
+    {
+      return true;
+    }
+
+    return normalized.EndsWith("/VSS/srcsafe.ini", StringComparison.OrdinalIgnoreCase)
+      && normalized.Contains("/template/", StringComparison.OrdinalIgnoreCase) == false;
+  }
+
+  private static void CopyStream(Stream stream, string destination)
+  {
+    using (stream)
+    {
+      using FileStream output = File.Create(destination);
+      stream.CopyTo(output);
+    }
+  }
+
+  private static void CopyPsf(string sourceDirectory, string layout)
+  {
+    foreach (string name in PsfFileNames)
+    {
+      if (!File.Exists(Path.Combine(sourceDirectory, name)))
+      {
+        return;
+      }
+    }
+
+    foreach (string name in PsfFileNames)
+    {
+      File.Copy(Path.Combine(sourceDirectory, name), Path.Combine(layout, name), overwrite: true);
+    }
+  }
+
+  private static IEnumerable<string> AssetNames(string manifest)
+  {
+    HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+    foreach (Match match in Regex.Matches(manifest, @"Assets[\\/]([^""\\/]+\.png)", RegexOptions.IgnoreCase))
+    {
+      names.Add(match.Groups[1].Value);
+    }
+
+    return names;
+  }
+
+  private static List<InventoryEntry> MissingRequired(LayoutWork work)
+  {
+    List<InventoryEntry> missing = [];
+    foreach (List<InventoryEntry> list in work.Pending.Values)
+    {
+      foreach (InventoryEntry entry in list)
+      {
+        if (entry.Required)
+        {
+          missing.Add(entry);
+        }
+      }
+    }
+
+    missing.Sort((left, right) => string.Compare(left.RelativePath, right.RelativePath, StringComparison.OrdinalIgnoreCase));
+    return missing;
+  }
+
+  private static List<string> MissingManifestFiles(string layout)
+  {
+    string manifest = File.ReadAllText(Path.Combine(layout, "AppxManifest.xml"));
+    List<string> missing = [];
+    foreach (Match match in Regex.Matches(manifest, @"(?:Executable|Logo)=""([^""]+)"""))
+    {
+      string relative = match.Groups[1].Value.Replace('/', '\\');
+      if (relative.Contains(':') || relative.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+      {
+        continue;
+      }
+
+      if (!File.Exists(Path.Combine(layout, relative)))
+      {
+        missing.Add(relative);
+      }
+    }
+
+    foreach (Match match in Regex.Matches(manifest, @">\s*(Assets[\\/][^<]+\.png)\s*<", RegexOptions.IgnoreCase))
+    {
+      string relative = match.Groups[1].Value.Replace('/', '\\');
+      if (!File.Exists(Path.Combine(layout, relative)) && !missing.Contains(relative, StringComparer.OrdinalIgnoreCase))
+      {
+        missing.Add(relative);
+      }
+    }
+
+    return missing;
+  }
+
+  private static string Pack(string output, string layout)
+  {
+    string makeappx = SdkPackagingTools.MakeAppx();
+    if (!File.Exists(makeappx))
+    {
+      throw new InvalidOperationException("makeappx.exe was not found beside the app.");
+    }
+
+    string package = Path.Combine(output, "VisualStudio6Enterprise.msix");
+    if (File.Exists(package))
+    {
+      File.Delete(package);
+    }
+
+    (int code, string stdout, string stderr) = Run(makeappx, ["pack", "/d", layout, "/p", package, "/o"]);
+    if (code != 0)
+    {
+      throw new InvalidOperationException($"makeappx failed ({code}). {Tail(stderr + stdout)}");
+    }
+
+    return package;
+  }
+
+  private static void Sign(string package, string pfxPath, string? password)
+  {
+    string signtool = SdkPackagingTools.SignTool();
+    if (!File.Exists(signtool))
+    {
+      throw new InvalidOperationException("signtool.exe was not found beside the app.");
+    }
+
+    List<string> arguments = ["sign", "/fd", "SHA256", "/f", pfxPath];
+    if (password is not null)
+    {
+      arguments.Add("/p");
+      arguments.Add(password);
+    }
+
+    arguments.Add(package);
+    (int code, string stdout, string stderr) = Run(signtool, arguments);
+    if (code != 0)
+    {
+      throw new InvalidOperationException($"signtool failed ({code}). {Tail(stderr + stdout)}");
+    }
+  }
+
+  private static (int Code, string Stdout, string Stderr) Run(string fileName, IReadOnlyList<string> arguments)
+  {
+    ProcessStartInfo info = new()
+    {
+      FileName = fileName,
+      UseShellExecute = false,
+      RedirectStandardOutput = true,
+      RedirectStandardError = true,
+      CreateNoWindow = true,
+    };
+    foreach (string argument in arguments)
+    {
+      info.ArgumentList.Add(argument);
+    }
+
+    using Process process = new() { StartInfo = info };
+    if (!process.Start())
+    {
+      throw new InvalidOperationException($"Could not start {Path.GetFileName(fileName)}.");
+    }
+
+    Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
+    Task<string> errorTask = process.StandardError.ReadToEndAsync();
+    process.WaitForExit();
+    return (process.ExitCode, outputTask.GetAwaiter().GetResult(), errorTask.GetAwaiter().GetResult());
+  }
+
+  private static string Describe(string layout, string? package, bool signed, int written, IReadOnlyList<InventoryEntry> missing, IReadOnlyList<string> manifestGaps)
+  {
+    string message = $"Laid out {written:N0} files in {layout}.";
+    if (missing.Count > 0)
+    {
+      message += $" {missing.Count:N0} required files are still missing, so the package was not packed.";
+    }
+    else if (manifestGaps.Count > 0)
+    {
+      string sample = string.Join(", ", manifestGaps.Take(3));
+      message += $" The manifest still names {manifestGaps.Count:N0} files that are not in the layout ({sample}), so the package was not packed.";
+    }
+    else if (package is not null && signed)
+    {
+      message += $" Signed {package}.";
+    }
+    else if (package is not null)
+    {
+      message += $" Packed {package}. Add a certificate to sign it.";
+    }
+
+    return message;
+  }
+
+  private static string Tail(string text)
+  {
+    text = text.Trim();
+    if (text.Length <= 1200)
+    {
+      return text;
+    }
+
+    return text[^1200..];
+  }
+
+  private static void TryDelete(string path)
+  {
+    try
+    {
+      if (File.Exists(path))
+      {
+        File.Delete(path);
+      }
+    }
+    catch (IOException)
+    {
+    }
+  }
+
+  private sealed class LayoutWork
+  {
+    public Dictionary<string, List<InventoryEntry>> Pending { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public int Written;
+
+    public int PendingHashes;
+  }
+
+  private sealed record HashedCopy(string Hash, string Path);
+}

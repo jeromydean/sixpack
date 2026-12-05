@@ -25,5 +25,6 @@
 
   <Import Project="..\SevenZipRuntime.targets" />
   <Import Project="..\SdkPackagingTools.targets" />
+  <Import Project="..\PsfRuntime.targets" />
 
 </Project>

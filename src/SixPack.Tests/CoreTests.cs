@@ -41,6 +41,92 @@ public class CoreTests
     AssertHive(PackageHiveTemplates.OpenUserClasses(), "Office.SharedMemory.1");
   }
 
+  [Fact]
+  public void Package_builder_lays_out_a_match_and_skips_packing_when_files_are_missing()
+  {
+    string source = Path.Combine(Path.GetTempPath(), "sixpack-layout-src-" + Guid.NewGuid().ToString("n"));
+    string output = Path.Combine(Path.GetTempPath(), "sixpack-layout-out-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(source);
+    try
+    {
+      string rose = "TimeStampLog=Yes\r\nOther=1\r\n";
+      byte[] roseBytes = Encoding.ASCII.GetBytes(rose);
+      File.WriteAllBytes(Path.Combine(source, "rose.ini"), roseBytes);
+      File.WriteAllBytes(Path.Combine(source, "hello.txt"), Encoding.ASCII.GetBytes("abc"));
+      string roseHash;
+      using (MemoryStream stream = new(roseBytes))
+      {
+        roseHash = new Sha256FileHasher().Hash(stream);
+      }
+
+      CreatedFiles.CreatedFile mdm = CreatedFiles.Files.Single(file => file.Name == "mdm.ini");
+      MemoryInventory inventory = new(
+      [
+        new InventoryEntry("a/one.txt", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", 3, true),
+        new InventoryEntry("b/two.txt", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", 3, true),
+        new InventoryEntry("ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VS-Ent98/vmodeler/ROSE.INI", roseHash, roseBytes.Length, true),
+        new InventoryEntry("Windows/mdm.ini", mdm.Sha256, mdm.Size, true),
+        new InventoryEntry("Windows/ddcerr.log", EmptyFiles.Sha256, 0, true),
+        new InventoryEntry("missing.txt", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1, true),
+      ]);
+      PackageBuilder builder = new(new SevenZipSourceOpener(), new Sha256FileHasher(), inventory);
+      PackageBuildResult result = builder.Build(new PackageBuildRequest([source], output, "CN=Layout Test"));
+      string layout = result.LayoutDirectory;
+      Assert.Equal("abc", Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(layout, "VFS", "a", "one.txt"))));
+      Assert.Equal(File.ReadAllBytes(Path.Combine(layout, "VFS", "a", "one.txt")), File.ReadAllBytes(Path.Combine(layout, "VFS", "b", "two.txt")));
+      string roseText = Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(layout, "VFS", "ProgramFilesX86", "Microsoft Visual Studio", "Common", "Tools", "VS-Ent98", "vmodeler", "ROSE.INI")));
+      Assert.Contains("VisibilityAsIcons=Yes", roseText, StringComparison.Ordinal);
+      Assert.Contains("Other=1", roseText, StringComparison.Ordinal);
+      Assert.Equal(mdm.Content, File.ReadAllBytes(Path.Combine(layout, "VFS", "Windows", "mdm.ini")));
+      Assert.Empty(File.ReadAllBytes(Path.Combine(layout, "VFS", "Windows", "ddcerr.log")));
+      Assert.Null(result.PackagePath);
+      Assert.Contains("still missing", result.Message, StringComparison.OrdinalIgnoreCase);
+      Assert.False(File.Exists(Path.Combine(output, "VisualStudio6Enterprise.msix")));
+
+      XDocument manifest = XDocument.Load(Path.Combine(layout, "AppxManifest.xml"));
+      XElement identity = manifest.Descendants().Single(element => element.Name.LocalName == "Identity");
+      Assert.Equal("CN=Layout Test", (string?)identity.Attribute("Publisher"));
+      XElement display = manifest.Descendants().Single(element => element.Name.LocalName == "PublisherDisplayName");
+      Assert.Equal("Layout Test", display.Value);
+      byte[] registry = File.ReadAllBytes(Path.Combine(layout, "Registry.dat"));
+      Assert.Equal((byte)'r', registry[0]);
+      Assert.Equal((byte)'e', registry[1]);
+      Assert.Equal((byte)'g', registry[2]);
+      Assert.Equal((byte)'f', registry[3]);
+      Assert.True(File.Exists(Path.Combine(layout, "User.dat")));
+      Assert.True(File.Exists(Path.Combine(layout, "UserClasses.dat")));
+      LogoTiles.RgbaImage store = LogoTiles.Decode(File.ReadAllBytes(Path.Combine(layout, "Assets", "StoreLogo.png")));
+      Assert.Equal(50, store.Width);
+      Assert.Equal(50, store.Height);
+      string square = Directory.GetFiles(Path.Combine(layout, "Assets"), "*Square44x44Logo.png").First();
+      LogoTiles.RgbaImage tile = LogoTiles.Decode(File.ReadAllBytes(square));
+      Assert.Equal(44, tile.Width);
+      Assert.Equal(44, tile.Height);
+      if (File.Exists(Path.Combine(AppContext.BaseDirectory, "psf", "PsfLauncher32.exe")))
+      {
+        Assert.True(File.Exists(Path.Combine(layout, "PsfLauncher32.exe")));
+        Assert.True(File.Exists(Path.Combine(layout, "config.json")));
+      }
+
+      using Stream template = PackageManifestTemplate.Open();
+      XDocument original = XDocument.Load(template);
+      XElement originalIdentity = original.Descendants().Single(element => element.Name.LocalName == "Identity");
+      Assert.Equal("CN=VS6 MSIX Dev", (string?)originalIdentity.Attribute("Publisher"));
+    }
+    finally
+    {
+      if (Directory.Exists(source))
+      {
+        Directory.Delete(source, recursive: true);
+      }
+
+      if (Directory.Exists(output))
+      {
+        Directory.Delete(output, recursive: true);
+      }
+    }
+  }
+
   private static void AssertHive(Stream stream, string requiredAscii)
   {
     using (stream)
