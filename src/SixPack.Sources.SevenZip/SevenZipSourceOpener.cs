@@ -25,6 +25,8 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     [".xz"] = "XZ",
     [".wim"] = "WIM",
     [".img"] = "Disc image",
+    [".msi"] = "Installer",
+    [".msm"] = "Installer",
   };
 
   private readonly long _inlineLimitBytes;
@@ -57,6 +59,11 @@ public sealed class SevenZipSourceOpener : ISourceOpener
       return new SourceDescription(path, SourceKind.Archive, format);
     }
 
+    if (IsSelfExtractor(path) && LooksLikeIExpress(path))
+    {
+      return new SourceDescription(path, SourceKind.Archive, "Self-extractor");
+    }
+
     return new SourceDescription(path, SourceKind.Unknown, "File");
   }
 
@@ -75,10 +82,10 @@ public sealed class SevenZipSourceOpener : ISourceOpener
 
     try
     {
-      using (ArchiveFile archive = OpenArchive(path))
+      using (OpenedArchive opened = OpenForRead(path))
       {
         List<SourceFile> files = [];
-        foreach (Entry entry in archive.Entries)
+        foreach (Entry entry in opened.Archive.Entries)
         {
           if (entry.IsFolder)
           {
@@ -115,10 +122,10 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     string tempFile = Path.Combine(tempDirectory, "entry.bin");
     try
     {
-      using (ArchiveFile archive = OpenArchive(path))
+      using (OpenedArchive opened = OpenForRead(path))
       {
         Entry? match = null;
-        foreach (Entry entry in archive.Entries)
+        foreach (Entry entry in opened.Archive.Entries)
         {
           if (!entry.IsFolder && string.Equals(NormalizeRelative(entry.FileName), normalized, StringComparison.OrdinalIgnoreCase))
           {
@@ -184,12 +191,15 @@ public sealed class SevenZipSourceOpener : ISourceOpener
 
     if (description.Kind == SourceKind.Archive)
     {
-      if (!TryExpand(path, prefix, depth, ref leaves, consume, starting))
+      if (TryExpand(path, prefix, depth, ref leaves, consume, starting))
+      {
+        return;
+      }
+
+      if (!IsSelfExtractor(path))
       {
         throw new InvalidOperationException($"Could not open {Path.GetFileName(path)}.");
       }
-
-      return;
     }
 
     string relative = prefix.Length == 0 ? Path.GetFileName(path) : prefix;
@@ -221,7 +231,15 @@ public sealed class SevenZipSourceOpener : ISourceOpener
 
   private void DispatchFile(string fullPath, SourceFile file, int depth, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
   {
-    if (depth < MaxArchiveDepth && IsArchive(file.RelativePath))
+    if (depth < MaxArchiveDepth && IsSelfExtractor(file.RelativePath) && LooksLikeIExpress(fullPath))
+    {
+      starting?.Invoke(file, SourceReadNotice.Archive);
+      if (TryExpand(fullPath, file.RelativePath, depth, ref leaves, consume, starting))
+      {
+        return;
+      }
+    }
+    else if (depth < MaxArchiveDepth && IsArchive(file.RelativePath))
     {
       starting?.Invoke(file, SourceReadNotice.Archive);
       if (TryExpand(fullPath, file.RelativePath, depth, ref leaves, consume, starting))
@@ -235,28 +253,42 @@ public sealed class SevenZipSourceOpener : ISourceOpener
 
   private bool TryExpand(string archivePath, string prefix, int depth, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
   {
-    string library = SevenZipLibrary.Locate();
-    ArchiveFile archive;
+    OpenedArchive opened;
     try
     {
-      archive = new ArchiveFile(archivePath, library);
+      opened = OpenForRead(archivePath);
     }
     catch (SevenZipException ex)
     {
-      if (prefix.Length == 0)
+      if (IsSelfExtractor(archivePath) || prefix.Length > 0)
       {
-        throw new InvalidOperationException(ex.Message, ex);
+        return false;
       }
 
-      return false;
+      throw new InvalidOperationException(ex.Message, ex);
+    }
+    catch (KeyNotFoundException ex)
+    {
+      if (IsSelfExtractor(archivePath) || prefix.Length > 0)
+      {
+        return false;
+      }
+
+      throw new InvalidOperationException(ex.Message, ex);
     }
 
-    using (archive)
+    using (opened)
     {
+      if (IsSelfExtractor(archivePath))
+      {
+        return TryExpandCabinetResource(opened.Archive, archivePath, prefix, depth, ref leaves, consume, starting);
+      }
+
       int before = leaves;
+      string displayPrefix = prefix.Length == 0 ? Path.GetFileName(archivePath) : prefix;
       try
       {
-        ReadEntries(archive, prefix, depth, ref leaves, consume, starting);
+        ReadEntries(opened.Archive, displayPrefix, depth, ref leaves, consume, starting, IsInstallerDatabase(archivePath));
       }
       catch (SevenZipException) when (prefix.Length > 0 && leaves == before)
       {
@@ -271,7 +303,54 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     return true;
   }
 
-  private void ReadEntries(ArchiveFile archive, string prefix, int depth, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
+  private bool TryExpandCabinetResource(ArchiveFile archive, string archivePath, string prefix, int depth, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
+  {
+    Entry? cabinet = null;
+    foreach (Entry entry in archive.Entries)
+    {
+      if (entry.IsFolder)
+      {
+        continue;
+      }
+
+      string name = NormalizeRelative(entry.FileName);
+      if (name.EndsWith("RCDATA/CABINET", StringComparison.OrdinalIgnoreCase))
+      {
+        cabinet = entry;
+        break;
+      }
+    }
+
+    if (cabinet is null)
+    {
+      return false;
+    }
+
+    if (cabinet.IsEncrypted)
+    {
+      throw new InvalidOperationException("This archive is encrypted. SixPack cannot read it.");
+    }
+
+    string innerPrefix = prefix.Length == 0 ? Path.GetFileName(archivePath) : prefix;
+    string directory = ScratchSpace.Create();
+    try
+    {
+      string extracted = Path.Combine(directory, "nested.cab");
+      ExtractToFile(cabinet, extracted);
+      if (!TryExpand(extracted, innerPrefix, depth + 1, ref leaves, consume, starting))
+      {
+        throw new InvalidOperationException($"Could not open the cabinet inside {Path.GetFileName(archivePath)}.");
+      }
+    }
+    finally
+    {
+      ScratchSpace.Delete(directory);
+    }
+
+    return true;
+  }
+
+  private void ReadEntries(ArchiveFile archive, string prefix, int depth, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting, bool skipInstallerTables)
   {
     foreach (Entry entry in archive.Entries)
     {
@@ -286,6 +365,11 @@ public sealed class SevenZipSourceOpener : ISourceOpener
       }
 
       string name = NormalizeRelative(entry.FileName);
+      if (skipInstallerTables && name.StartsWith('!'))
+      {
+        continue;
+      }
+
       string relative = prefix.Length == 0 ? name : prefix + "/" + name;
       SourceFile file = new(relative, ToLong(entry.Size));
       if (depth + 1 < MaxArchiveDepth && IsArchive(relative))
@@ -294,7 +378,7 @@ public sealed class SevenZipSourceOpener : ISourceOpener
         string directory = ScratchSpace.Create();
         try
         {
-          string extracted = Path.Combine(directory, "nested.bin");
+          string extracted = Path.Combine(directory, NestedFileName(name));
           ExtractToFile(entry, extracted);
           if (!TryExpand(extracted, relative, depth + 1, ref leaves, consume, starting))
           {
@@ -369,6 +453,103 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     return Formats.ContainsKey(Path.GetExtension(path));
   }
 
+  private static bool IsInstallerDatabase(string path)
+  {
+    string extension = Path.GetExtension(path);
+    return extension.Equals(".msi", StringComparison.OrdinalIgnoreCase)
+      || extension.Equals(".msm", StringComparison.OrdinalIgnoreCase);
+  }
+
+  private static bool IsSelfExtractor(string path)
+  {
+    return Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase);
+  }
+
+  private static bool LooksLikeIExpress(string path)
+  {
+    try
+    {
+      using (FileStream stream = File.OpenRead(path))
+      {
+        byte[] buffer = new byte[512 * 1024];
+        int read = stream.Read(buffer, 0, buffer.Length);
+        return IndexOfAscii(buffer, read, "EXTRACTOPT") >= 0;
+      }
+    }
+    catch (IOException)
+    {
+      return false;
+    }
+    catch (UnauthorizedAccessException)
+    {
+      return false;
+    }
+  }
+
+  private static int IndexOfAscii(byte[] buffer, int length, string text)
+  {
+    if (text.Length == 0 || length < text.Length)
+    {
+      return -1;
+    }
+
+    int last = length - text.Length;
+    for (int i = 0; i <= last; i++)
+    {
+      int matched = 0;
+      while (matched < text.Length && buffer[i + matched] == (byte)text[matched])
+      {
+        matched++;
+      }
+
+      if (matched == text.Length)
+      {
+        return i;
+      }
+    }
+
+    return -1;
+  }
+
+  private static string NestedFileName(string entryName)
+  {
+    string extension = Path.GetExtension(entryName);
+    if (extension.Length < 2 || extension.Length > 8)
+    {
+      return "nested.bin";
+    }
+
+    for (int i = 1; i < extension.Length; i++)
+    {
+      if (!char.IsAsciiLetterOrDigit(extension[i]))
+      {
+        return "nested.bin";
+      }
+    }
+
+    return "nested" + extension;
+  }
+
+  private static OpenedArchive OpenForRead(string path)
+  {
+    string library = SevenZipLibrary.Locate();
+    if (!IsInstallerDatabase(path))
+    {
+      return new OpenedArchive(new ArchiveFile(path, library), null);
+    }
+
+    FileStream stream = File.OpenRead(path);
+    try
+    {
+      return new OpenedArchive(new ArchiveFile(stream, SevenZipFormat.Compound, library), stream);
+    }
+    catch
+    {
+      stream.Dispose();
+      throw;
+    }
+  }
+
   private static void ExtractToStream(Entry entry, Stream stream)
   {
     try
@@ -383,25 +564,9 @@ public sealed class SevenZipSourceOpener : ISourceOpener
 
   private static void ExtractToFile(Entry entry, string file)
   {
-    try
+    using (FileStream stream = File.Create(file))
     {
-      entry.Extract(file);
-    }
-    catch (SevenZipException ex)
-    {
-      throw new InvalidOperationException(ex.Message, ex);
-    }
-  }
-
-  private static ArchiveFile OpenArchive(string path)
-  {
-    try
-    {
-      return new ArchiveFile(path, SevenZipLibrary.Locate());
-    }
-    catch (SevenZipException ex)
-    {
-      throw new InvalidOperationException(ex.Message, ex);
+      ExtractToStream(entry, stream);
     }
   }
 
@@ -458,6 +623,25 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     }
 
     return (long)size;
+  }
+}
+
+internal readonly struct OpenedArchive : IDisposable
+{
+  private readonly Stream? _stream;
+
+  public OpenedArchive(ArchiveFile archive, Stream? stream)
+  {
+    Archive = archive;
+    _stream = stream;
+  }
+
+  public ArchiveFile Archive { get; }
+
+  public void Dispose()
+  {
+    Archive.Dispose();
+    _stream?.Dispose();
   }
 }
 

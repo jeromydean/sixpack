@@ -11,7 +11,7 @@ public partial class SourcesViewModel : ViewModelBase
 {
   private static readonly DialogFileType[] ArchiveTypes =
   [
-    new DialogFileType("Archives and disc images", ["*.zip", "*.7z", "*.iso", "*.rar", "*.cab", "*.tar", "*.gz", "*.tgz", "*.bz2", "*.xz", "*.wim"]),
+    new DialogFileType("Archives and disc images", ["*.zip", "*.7z", "*.iso", "*.rar", "*.cab", "*.msi", "*.msm", "*.exe", "*.tar", "*.gz", "*.tgz", "*.bz2", "*.xz", "*.wim"]),
     new DialogFileType("All files", ["*.*"]),
   ];
 

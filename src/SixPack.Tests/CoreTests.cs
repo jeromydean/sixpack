@@ -149,7 +149,7 @@ public class CoreTests
         seen++;
         using (StreamReader reader = new(stream))
         {
-          Assert.Equal("HELLO.TXT", file.RelativePath);
+          Assert.Equal("sample.zip/HELLO.TXT", file.RelativePath);
           Assert.Equal("abc", reader.ReadToEnd());
         }
       });
@@ -197,7 +197,7 @@ public class CoreTests
       opener.ReadEach(zipPath, (file, stream) =>
       {
         seen++;
-        Assert.Equal("inner.zip/hello.txt", file.RelativePath);
+        Assert.Equal("outer.zip/inner.zip/hello.txt", file.RelativePath);
         using (StreamReader reader = new(stream))
         {
           Assert.Equal("abc", reader.ReadToEnd());
@@ -295,6 +295,85 @@ public class CoreTests
     {
       Directory.Delete(root, recursive: true);
     }
+  }
+
+  [Fact]
+  public void ReadEach_hashes_an_msi_that_is_not_an_installer()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-msi-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    try
+    {
+      File.WriteAllText(Path.Combine(root, "notes.msi"), "abc");
+      SevenZipSourceOpener opener = new();
+      int seen = 0;
+      opener.ReadEach(root, (file, stream) =>
+      {
+        seen++;
+        Assert.Equal("notes.msi", file.RelativePath);
+        using (StreamReader reader = new(stream))
+        {
+          Assert.Equal("abc", reader.ReadToEnd());
+        }
+      });
+      Assert.Equal(1, seen);
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
+  public void ReadEach_opens_visual_studio_service_packs_when_present()
+  {
+    string? exe = FindServicePack("Vs6sp6.exe");
+    string? msi = FindServicePack("VB60SP6-KB3096896-x86-ENU.msi");
+    if (exe is null || msi is null)
+    {
+      return;
+    }
+
+    SevenZipSourceOpener opener = new();
+    HashSet<string> exeFiles = [];
+    opener.ReadEach(exe, (file, stream) =>
+    {
+      exeFiles.Add(file.RelativePath);
+      stream.CopyTo(Stream.Null);
+    });
+    Assert.Contains(exeFiles, path => path.EndsWith("sp698ent.inf", StringComparison.OrdinalIgnoreCase));
+    Assert.DoesNotContain(exeFiles, path => path.EndsWith(".text", StringComparison.OrdinalIgnoreCase));
+    AssertScratchIsClear();
+
+    HashSet<string> msiFiles = [];
+    opener.ReadEach(msi, (file, stream) =>
+    {
+      msiFiles.Add(file.RelativePath);
+      stream.CopyTo(Stream.Null);
+    });
+    Assert.Contains(msiFiles, path => path.Contains("product.cab/", StringComparison.OrdinalIgnoreCase)
+      && path.EndsWith("MSWINSCK.ocx", StringComparison.OrdinalIgnoreCase));
+    Assert.DoesNotContain(msiFiles, path => path.Contains("!File", StringComparison.Ordinal));
+    Assert.DoesNotContain(msiFiles, path => path.EndsWith("MSWINSCK.cab", StringComparison.OrdinalIgnoreCase));
+    AssertScratchIsClear();
+  }
+
+  private static string? FindServicePack(string name)
+  {
+    DirectoryInfo? directory = new(AppContext.BaseDirectory);
+    while (directory is not null)
+    {
+      string candidate = Path.Combine(directory.FullName, "service packs", name);
+      if (File.Exists(candidate))
+      {
+        return candidate;
+      }
+
+      directory = directory.Parent;
+    }
+
+    return null;
   }
 
   private static void AssertScratchIsClear()
