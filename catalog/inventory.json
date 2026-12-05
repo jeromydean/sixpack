@@ -8545,12 +8545,6 @@
       "required": true
     },
     {
-      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/Setup/1033/setup.stf",
-      "sha256": "78767348709a2306f4c07492037e059bdf1d31fff44ff62f8be8dacdbe73b785",
-      "size": 506134,
-      "required": true
-    },
-    {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/Setup/1033/VS98ENT.DLL",
       "sha256": "93563e853be514fbc82af221556373795397e3a6602c2ff7b5ed39d4f86e7cd9",
       "size": 38912,
@@ -11587,12 +11581,6 @@
       "required": true
     },
     {
-      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/a/aaaaaaaa",
-      "sha256": "c32212af2522c3cec8554853b8025d322f74edc8646e5cf30f291d6d22594f69",
-      "size": 828,
-      "required": true
-    },
-    {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/a/aaaaaaaa.a",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "size": 0,
@@ -11614,12 +11602,6 @@
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/c/MSIXPackagingToolGeneratedFile.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "size": 0,
-      "required": true
-    },
-    {
-      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/crcs.dat",
-      "sha256": "07d20eb6333bb5f707ef57a4fb889256eb55943512bd41a2b74805366e470e08",
-      "size": 72,
       "required": true
     },
     {
@@ -11719,12 +11701,6 @@
       "required": true
     },
     {
-      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/names.dat",
-      "sha256": "850a39d05a55f5ffb0612ed8e0460aed947944a9ce7e01c356ba09f6163bf2f5",
-      "size": 107,
-      "required": true
-    },
-    {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/o/MSIXPackagingToolGeneratedFile.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "size": 0,
@@ -11749,27 +11725,9 @@
       "required": true
     },
     {
-      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/rights.bak",
-      "sha256": "7bdeb1dff78df93ccca7202d91c59b5b305d0101a0c64e01ca837298593e7178",
-      "size": 720,
-      "required": true
-    },
-    {
-      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/rights.dat",
-      "sha256": "7bdeb1dff78df93ccca7202d91c59b5b305d0101a0c64e01ca837298593e7178",
-      "size": 720,
-      "required": true
-    },
-    {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/s/MSIXPackagingToolGeneratedFile.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "size": 0,
-      "required": true
-    },
-    {
-      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/status.dat",
-      "sha256": "f4c51b8fb1cbdd855e47f410472d8dd99aade685e842c7892e4ef0b3d8dd379a",
-      "size": 76,
       "required": true
     },
     {
@@ -11785,21 +11743,9 @@
       "required": true
     },
     {
-      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/um.dat",
-      "sha256": "187616d73d5a627cc8af65f929e7e16068a4b033aa50e5c267e04163ca85c9c2",
-      "size": 252,
-      "required": true
-    },
-    {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/v/MSIXPackagingToolGeneratedFile.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "size": 0,
-      "required": true
-    },
-    {
-      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/version.dat",
-      "sha256": "ceb827ad3d3884fd4d50ae6099d6d50c09a21e72ebd309708e8b69d93df19e55",
-      "size": 2,
       "required": true
     },
     {

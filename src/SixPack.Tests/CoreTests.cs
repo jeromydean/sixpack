@@ -63,6 +63,19 @@ public class CoreTests
     Assert.Contains(inventory.Entries, entry => entry.RelativePath.StartsWith("Common Programs/", StringComparison.Ordinal) && !entry.Required);
     Assert.Contains(inventory.Entries, entry => EmptyFiles.CanCreate(entry) && entry.Required);
     Assert.All(inventory.Entries.Where(entry => entry.Size == 0), entry => Assert.True(EmptyFiles.CanCreate(entry)));
+    Assert.DoesNotContain(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/Setup/1033/setup.stf");
+    string[] defaultDatabase =
+    [
+      "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/a/aaaaaaaa",
+      "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/crcs.dat",
+      "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/names.dat",
+      "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/rights.bak",
+      "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/rights.dat",
+      "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/status.dat",
+      "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/um.dat",
+      "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/version.dat",
+    ];
+    Assert.All(defaultDatabase, path => Assert.DoesNotContain(inventory.Entries, entry => entry.RelativePath == path));
     Assert.DoesNotContain(inventory.Entries, entry => entry.RelativePath.Contains("%20", StringComparison.Ordinal));
     Assert.DoesNotContain(inventory.Entries, entry => entry.RelativePath.Contains('\\'));
     Assert.All(inventory.Entries, entry => Assert.Equal(64, entry.Sha256.Length));
