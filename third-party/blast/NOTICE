@@ -1,0 +1,3 @@
+PkwareBlast.cs is an altered C# translation of blast.c 1.3 by Mark Adler.
+It is not the original C source. The zlib-style license is in blast.h and at the top of PkwareBlast.cs.
+An invalid Huffman code returns an error instead of reading past the end of a code table.

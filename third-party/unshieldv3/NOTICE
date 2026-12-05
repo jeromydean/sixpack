@@ -1,0 +1,9 @@
+unshieldv3
+Copyright (c) 2019 Wolfgang Frisch <wfrisch@riseup.net>
+https://github.com/wfr/unshieldv3
+
+SixPack's InstallShield Z reader is a C# translation of that project, with changes.
+Each file record's directory id is read the way Deark's is_z module reads it
+(Copyright (C) 2021 Jason Summers, https://github.com/jsummers/deark).
+
+Licensed under the Apache License, Version 2.0. The license text is in LICENSE.

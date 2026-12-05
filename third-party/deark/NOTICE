@@ -1,0 +1,5 @@
+The InstallShield installer-archive reader is a C# translation of Deark's is_instarch module, with changes.
+Copyright (C) 2021 Jason Summers
+https://github.com/jsummers/deark
+
+Deark is MIT. The license text is in COPYING.

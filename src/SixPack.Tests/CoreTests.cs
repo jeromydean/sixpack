@@ -652,6 +652,241 @@ public class CoreTests
   }
 
   [Fact]
+  public void ReadEach_opens_installshield_archives()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-is-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    string folder = Path.Combine(root, "folder");
+    Directory.CreateDirectory(folder);
+    byte[] archive = InstallShieldZ();
+    byte[] engine = InstallShieldEngine();
+    File.WriteAllBytes(Path.Combine(folder, "data.z"), archive);
+    File.WriteAllBytes(Path.Combine(folder, "_inst32i.ex_"), engine);
+    string zipPath = Path.Combine(root, "disk.zip");
+    try
+    {
+      using (FileStream stream = File.Create(zipPath))
+      using (System.IO.Compression.ZipArchive zip = new(stream, System.IO.Compression.ZipArchiveMode.Create))
+      {
+        WriteZip(zip, "data.z", archive);
+        WriteZip(zip, "_inst32i.ex_", engine);
+        WriteZip(zip, "plain.z", "hello"u8.ToArray());
+      }
+
+      SevenZipSourceOpener opener = new();
+      SourceDescription description = opener.Describe(Path.Combine(folder, "data.z"));
+      Assert.Equal(SourceKind.Archive, description.Kind);
+      Assert.Equal("InstallShield", description.Format);
+      Assert.Equal("InstallShield", opener.Describe(Path.Combine(folder, "_inst32i.ex_")).Format);
+      IReadOnlyList<SourceFile> listed = opener.List(Path.Combine(folder, "data.z"));
+      Assert.Contains(listed, file => file.RelativePath == "hi.txt" && file.Size == 3);
+      Assert.Contains(listed, file => file.RelativePath == "note.txt" && file.Size == 13);
+      using (Stream read = opener.OpenRead(Path.Combine(folder, "data.z"), "note.txt"))
+      using (StreamReader reader = new(read))
+      {
+        Assert.Equal("AIAIAIAIAIAIA", reader.ReadToEnd());
+      }
+
+      Dictionary<string, string> zipFiles = ReadText(opener, zipPath);
+      Assert.Equal("abc", zipFiles["disk.zip/data.z/hi.txt"]);
+      Assert.Equal("AIAIAIAIAIAIA", zipFiles["disk.zip/data.z/note.txt"]);
+      Assert.Equal("AIAIAIAIAIAIA", zipFiles["disk.zip/_inst32i.ex_/note.txt"]);
+      Assert.Equal("hello", zipFiles["disk.zip/plain.z"]);
+      Assert.Contains("disk.zip/data.z", zipFiles.Keys);
+      Assert.Contains("disk.zip/_inst32i.ex_", zipFiles.Keys);
+      Assert.Equal(6, zipFiles.Count);
+
+      Dictionary<string, string> folderFiles = ReadText(opener, folder);
+      Assert.Equal("abc", folderFiles["data.z/hi.txt"]);
+      Assert.Equal("AIAIAIAIAIAIA", folderFiles["data.z/note.txt"]);
+      Assert.Equal("AIAIAIAIAIAIA", folderFiles["_inst32i.ex_/note.txt"]);
+      Assert.Equal(5, folderFiles.Count);
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
+  public void ReadEach_opens_installshield_files_from_the_discs_when_present()
+  {
+    string? iso = FindIso("VSE600ENU2.ISO");
+    if (iso is null)
+    {
+      return;
+    }
+
+    string sevenZip = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "7-Zip", "7z.exe");
+    if (!File.Exists(sevenZip))
+    {
+      return;
+    }
+
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-is-disc-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    try
+    {
+      using (Process process = new())
+      {
+        process.StartInfo = new ProcessStartInfo
+        {
+          FileName = sevenZip,
+          Arguments = "e \"" + iso + "\" \"-o" + root + "\" \"FP98EXT\\DATA.Z\" \"FP98EXT\\_INST32I.EX_\" -y",
+          UseShellExecute = false,
+          CreateNoWindow = true,
+          RedirectStandardOutput = true,
+          RedirectStandardError = true,
+        };
+        Assert.True(process.Start());
+        string output = process.StandardOutput.ReadToEnd();
+        string error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, output + error);
+      }
+
+      SevenZipSourceOpener opener = new();
+      int archive = 0;
+      int expanded = 0;
+      opener.ReadEach(root, (file, stream) =>
+      {
+        stream.CopyTo(Stream.Null);
+        if (file.RelativePath.Contains('/'))
+        {
+          expanded++;
+        }
+        else
+        {
+          archive++;
+        }
+      });
+      Assert.Equal(2, archive);
+      Assert.True(expanded > 0, "InstallShield archives on the disc did not expand.");
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  private static string? FindIso(string name)
+  {
+    DirectoryInfo? directory = new(AppContext.BaseDirectory);
+    while (directory is not null)
+    {
+      string candidate = Path.Combine(directory.FullName, "isos", name);
+      if (File.Exists(candidate))
+      {
+        return candidate;
+      }
+
+      directory = directory.Parent;
+    }
+
+    return null;
+  }
+
+  private static void WriteZip(System.IO.Compression.ZipArchive zip, string name, byte[] bytes)
+  {
+    System.IO.Compression.ZipArchiveEntry entry = zip.CreateEntry(name);
+    using (Stream writer = entry.Open())
+    {
+      writer.Write(bytes);
+    }
+  }
+
+  private static Dictionary<string, string> ReadText(SevenZipSourceOpener opener, string source)
+  {
+    Dictionary<string, string> found = new(StringComparer.OrdinalIgnoreCase);
+    opener.ReadEach(source, (file, stream) =>
+    {
+      using (StreamReader reader = new(stream, leaveOpen: true))
+      {
+        found[file.RelativePath] = reader.ReadToEnd();
+      }
+    });
+    return found;
+  }
+
+  private static byte[] InstallShieldZ()
+  {
+    byte[] blast = [0x00, 0x04, 0x82, 0x24, 0x25, 0x8F, 0x80, 0x7F];
+    byte[] archive = new byte[155];
+    archive[0] = 0x13;
+    archive[1] = 0x5D;
+    archive[2] = 0x65;
+    archive[3] = 0x8C;
+    archive[4] = 0x3A;
+    archive[5] = 0x01;
+    archive[6] = 0x02;
+    WriteU16(archive, 12, 2);
+    WriteU32(archive, 41, 64);
+    WriteU16(archive, 49, 1);
+    WriteU32(archive, 51, 70);
+    WriteU16(archive, 64, 2);
+    WriteU16(archive, 66, 6);
+    WriteMember(archive, 70, "hi.txt", 144, [0x61, 0x62, 0x63], stored: true);
+    WriteMember(archive, 106, "note.txt", 147, blast, stored: false);
+    "abc"u8.CopyTo(archive.AsSpan(144));
+    blast.CopyTo(archive.AsSpan(147));
+    return archive;
+  }
+
+  private static void WriteMember(byte[] archive, int at, string name, int dataAt, byte[] data, bool stored)
+  {
+    byte[] fileName = System.Text.Encoding.ASCII.GetBytes(name);
+    WriteU32(archive, at + 3, (uint)data.Length);
+    WriteU32(archive, at + 7, stored ? (uint)data.Length : (uint)data.Length);
+    WriteU32(archive, at + 11, (uint)dataAt);
+    WriteU16(archive, at + 23, (ushort)(30 + fileName.Length));
+    archive[at + 25] = stored ? (byte)0x10 : (byte)0;
+    archive[at + 29] = (byte)fileName.Length;
+    fileName.CopyTo(archive.AsSpan(at + 30));
+    if (!stored)
+    {
+      WriteU32(archive, at + 3, 13);
+    }
+  }
+
+  private static byte[] InstallShieldEngine()
+  {
+    byte[] blast = [0x00, 0x04, 0x82, 0x24, 0x25, 0x8F, 0x80, 0x7F];
+    byte[] name = "note.txt"u8.ToArray();
+    byte[] archive = new byte[122 + blast.Length];
+    archive[0] = 0x2A;
+    archive[1] = 0xAB;
+    archive[2] = 0x79;
+    archive[3] = 0xD8;
+    archive[5] = 0x01;
+    WriteU16(archive, 78, 1);
+    WriteU32(archive, 82, 122);
+    WriteU32(archive, 86, (uint)blast.Length);
+    WriteU32(archive, 90, 13);
+    WriteU16(archive, 102, (ushort)name.Length);
+    name.CopyTo(archive.AsSpan(104));
+    WriteU16(archive, 112, (ushort)name.Length);
+    name.CopyTo(archive.AsSpan(114));
+    blast.CopyTo(archive.AsSpan(122));
+    return archive;
+  }
+
+  private static void WriteU16(byte[] data, int offset, ushort value)
+  {
+    data[offset] = (byte)value;
+    data[offset + 1] = (byte)(value >> 8);
+  }
+
+  private static void WriteU32(byte[] data, int offset, uint value)
+  {
+    data[offset] = (byte)value;
+    data[offset + 1] = (byte)(value >> 8);
+    data[offset + 2] = (byte)(value >> 16);
+    data[offset + 3] = (byte)(value >> 24);
+  }
+
+  [Fact]
   public void ReadEach_opens_cabinets_named_cab1_and_cab2()
   {
     string root = Path.Combine(Path.GetTempPath(), "sixpack-cabn-" + Guid.NewGuid().ToString("n"));

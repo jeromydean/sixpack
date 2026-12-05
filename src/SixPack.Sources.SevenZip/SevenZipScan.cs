@@ -112,7 +112,8 @@ internal static class SevenZipScan
 
       FileInfo info = new(path);
       bool expand = ArchivePaths.LooksLikeMicrosoftExpand(path);
-      if (expand || ArchivePaths.IsArchiveExtension(path) || (ArchivePaths.IsExe(path) && ArchivePaths.LooksLikeIExpress(path)))
+      InstallShieldKind shield = expand ? InstallShieldKind.None : InstallShieldOf(path);
+      if (expand || shield != InstallShieldKind.None || ArchivePaths.IsArchiveExtension(path) || (ArchivePaths.IsExe(path) && ArchivePaths.LooksLikeIExpress(path)))
       {
         AddArchive(new ArchiveWork
         {
@@ -121,6 +122,7 @@ internal static class SevenZipScan
           TopLevel = true,
           Size = info.Length,
           Formats = expand ? new[] { ArchiveFormats.MsLz } : null,
+          InstallShield = shield,
         });
         return;
       }
@@ -226,7 +228,8 @@ internal static class SevenZipScan
         FileInfo info = new(full);
         SourceFile file = new(relative, info.Length);
         bool expand = ArchivePaths.LooksLikeMicrosoftExpand(full);
-        bool archive = work.Depth < MaxArchiveDepth && (expand || ArchivePaths.IsArchiveExtension(full) || (ArchivePaths.IsExe(full) && ArchivePaths.LooksLikeIExpress(full)));
+        InstallShieldKind shield = expand ? InstallShieldKind.None : InstallShieldOf(full);
+        bool archive = work.Depth < MaxArchiveDepth && (expand || shield != InstallShieldKind.None || ArchivePaths.IsArchiveExtension(full) || (ArchivePaths.IsExe(full) && ArchivePaths.LooksLikeIExpress(full)));
         if (archive && CabLinkReader.TryReadFile(full, out CabLink link) && link.IsChained)
         {
           SubmitDisk(file, full, null);
@@ -244,6 +247,7 @@ internal static class SevenZipScan
             Size = info.Length,
             ContainerHashed = true,
             Formats = expand ? new[] { ArchiveFormats.MsLz } : null,
+            InstallShield = shield,
           });
         }
         else
@@ -339,6 +343,12 @@ internal static class SevenZipScan
         Notice(new SourceFile(display, work.Size), SourceReadNotice.Archive);
       }
 
+      if (work.InstallShield != InstallShieldKind.None)
+      {
+        ExpandInstallShield(work, display);
+        return;
+      }
+
       bool exe = IsExeWork(work);
       if (exe && !IsSelfExtractor(work))
       {
@@ -378,6 +388,122 @@ internal static class SevenZipScan
       finally
       {
         session?.Dispose();
+      }
+    }
+
+    private static InstallShieldKind InstallShieldOf(string path)
+    {
+      if (ArchivePaths.LooksLikeInstallShieldZ(path))
+      {
+        return InstallShieldKind.Z;
+      }
+
+      if (ArchivePaths.LooksLikeInstallShieldInstaller(path))
+      {
+        return InstallShieldKind.Installer;
+      }
+
+      return InstallShieldKind.None;
+    }
+
+    private void ExpandInstallShield(ArchiveWork work, string display)
+    {
+      Stream stream = work.OwnedStream ?? OpenDisk(work.DiskPath!);
+      bool close = work.OwnedStream is null;
+      try
+      {
+        stream.Position = 0;
+        IReadOnlyList<InstallShieldMember> members = InstallShieldArchive.Read(stream, work.InstallShield);
+        List<ArchiveWork> parked = [];
+        try
+        {
+          foreach (InstallShieldMember member in members)
+          {
+            ThrowIfStopped();
+            byte[] payload = InstallShieldArchive.ReadBytes(stream, member);
+            string relative = display.Length == 0 ? member.Name : display + "/" + member.Name;
+            SourceFile file = new(relative, payload.Length);
+            if (work.Depth + 1 < MaxArchiveDepth && (ArchivePaths.IsArchiveExtension(member.Name) || ArchivePaths.IsExe(member.Name) || ArchivePaths.IsExpandName(member.Name) || ArchivePaths.IsZName(member.Name)))
+            {
+              Capture capture = Capture.Create(this, payload.Length, ArchivePaths.NestedFileName(member.Name));
+              try
+              {
+                capture.Write(payload);
+                capture.CommitArchive(this, file, work.Depth + 1, parked);
+              }
+              finally
+              {
+                capture.Abort();
+              }
+
+              continue;
+            }
+
+            Pipe pipe = CreatePipe();
+            try
+            {
+              Notice(file, SourceReadNotice.File);
+              Submit(new LeafWork
+              {
+                File = file,
+                Stream = pipe.Reader,
+                Cleanup = () => pipe.Reader.Dispose(),
+              });
+              pipe.Write(payload);
+              pipe.Complete();
+            }
+            catch
+            {
+              pipe.Cancel();
+              throw;
+            }
+          }
+
+          OpenParkedCabinets(parked);
+        }
+        finally
+        {
+          foreach (ArchiveWork leftover in parked)
+          {
+            leftover.Dispose();
+          }
+        }
+      }
+      finally
+      {
+        if (close)
+        {
+          stream.Dispose();
+        }
+      }
+    }
+
+    private static bool HasSignature(ArchiveWork work, ReadOnlySpan<byte> signature)
+    {
+      if (work.OwnedStream is not null)
+      {
+        return ArchivePaths.HasSignature(work.OwnedStream, signature);
+      }
+
+      if (work.DiskPath is null)
+      {
+        return false;
+      }
+
+      try
+      {
+        using (FileStream stream = File.OpenRead(work.DiskPath))
+        {
+          return ArchivePaths.HasSignature(stream, signature);
+        }
+      }
+      catch (IOException)
+      {
+        return false;
+      }
+      catch (UnauthorizedAccessException)
+      {
+        return false;
       }
     }
 
@@ -574,7 +700,7 @@ internal static class SevenZipScan
 
     private OpenSink OpenSinkFor(ArchiveWork work, SourceFile file, ArchiveItem item, List<ArchiveWork> parked)
     {
-      if (work.Depth + 1 < MaxArchiveDepth && (ArchivePaths.IsArchiveExtension(item.Name) || ArchivePaths.IsExe(item.Name) || ArchivePaths.IsExpandName(item.Name)))
+      if (work.Depth + 1 < MaxArchiveDepth && (ArchivePaths.IsArchiveExtension(item.Name) || ArchivePaths.IsExe(item.Name) || ArchivePaths.IsExpandName(item.Name) || ArchivePaths.IsZName(item.Name)))
       {
         Capture capture = Capture.Create(this, item.Size, ArchivePaths.NestedFileName(item.Name));
         return new OpenSink(new StreamOut(capture), () => capture.CommitArchive(this, file, work.Depth + 1, parked), capture.Abort);
@@ -1137,6 +1263,8 @@ internal static class SevenZipScan
 
       public Guid[]? Formats { get; set; }
 
+      public InstallShieldKind InstallShield { get; set; }
+
       public Action<long>? ReleaseReserved { get; set; }
 
       public void Dispose()
@@ -1549,13 +1677,29 @@ internal static class SevenZipScan
 
         if (ArchivePaths.IsExpandName(file.RelativePath))
         {
-          if (!HasSzdd(nested))
+          if (HasSzdd(nested))
+          {
+            nested.Formats = new[] { ArchiveFormats.MsLz };
+          }
+          else if (HasSignature(nested, InstallShieldSignatures.Installer))
+          {
+            nested.InstallShield = InstallShieldKind.Installer;
+          }
+          else
+          {
+            nested.Dispose();
+            return;
+          }
+        }
+        else if (ArchivePaths.IsZName(file.RelativePath))
+        {
+          if (!HasSignature(nested, InstallShieldSignatures.Z))
           {
             nested.Dispose();
             return;
           }
 
-          nested.Formats = new[] { ArchiveFormats.MsLz };
+          nested.InstallShield = InstallShieldKind.Z;
         }
 
         if (TryReadParkedLink(nested, out _))

@@ -12,7 +12,7 @@ public partial class SourcesViewModel : ViewModelBase
 {
   private static readonly DialogFileType[] ArchiveTypes =
   [
-    new DialogFileType("Archives and disc images", ["*.zip", "*.7z", "*.iso", "*.rar", "*.cab", "*.cab1", "*.cab2", "*.msi", "*.msm", "*.exe", "*.tar", "*.gz", "*.tgz", "*.bz2", "*.xz", "*.wim"]),
+    new DialogFileType("Archives and disc images", ["*.zip", "*.7z", "*.iso", "*.rar", "*.cab", "*.cab1", "*.cab2", "*.msi", "*.msm", "*.exe", "*.tar", "*.gz", "*.tgz", "*.bz2", "*.xz", "*.wim", "*.z"]),
     new DialogFileType("All files", ["*.*"]),
   ];
 

@@ -72,6 +72,11 @@ public sealed class SevenZipSourceOpener : ISourceOpener
       return new SourceDescription(path, SourceKind.Archive, "Microsoft Expand");
     }
 
+    if (ArchivePaths.LooksLikeInstallShield(path))
+    {
+      return new SourceDescription(path, SourceKind.Archive, "InstallShield");
+    }
+
     return new SourceDescription(path, SourceKind.Unknown, "File");
   }
 
@@ -86,6 +91,11 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     if (description.Kind is SourceKind.Missing)
     {
       throw new InvalidOperationException($"Source was not found: {path}");
+    }
+
+    if (ArchivePaths.LooksLikeInstallShield(path))
+    {
+      return ListInstallShield(path);
     }
 
     try
@@ -129,6 +139,11 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     if (description.Kind is SourceKind.Missing)
     {
       throw new InvalidOperationException($"Source was not found: {path}");
+    }
+
+    if (ArchivePaths.LooksLikeInstallShield(path))
+    {
+      return OpenInstallShield(path, relativePath);
     }
 
     string normalized = ArchivePaths.Normalize(relativePath);
@@ -189,6 +204,47 @@ public sealed class SevenZipSourceOpener : ISourceOpener
       ScratchSpace.Delete(tempDirectory);
       throw;
     }
+  }
+
+  private static IReadOnlyList<SourceFile> ListInstallShield(string path)
+  {
+    using (FileStream stream = File.OpenRead(path))
+    {
+      InstallShieldKind kind = InstallShieldArchive.Detect(stream);
+      IReadOnlyList<InstallShieldMember> members = InstallShieldArchive.Read(stream, kind);
+      List<SourceFile> files = [];
+      foreach (InstallShieldMember member in members)
+      {
+        files.Add(new SourceFile(member.Name, member.UncompressedSize));
+      }
+
+      return files;
+    }
+  }
+
+  private static Stream OpenInstallShield(string path, string relativePath)
+  {
+    string normalized = ArchivePaths.Normalize(relativePath);
+    using (FileStream stream = File.OpenRead(path))
+    {
+      InstallShieldKind kind = InstallShieldArchive.Detect(stream);
+      IReadOnlyList<InstallShieldMember> members = InstallShieldArchive.Read(stream, kind);
+      foreach (InstallShieldMember member in members)
+      {
+        if (!string.Equals(member.Name, normalized, StringComparison.OrdinalIgnoreCase))
+        {
+          continue;
+        }
+
+        byte[] bytes = InstallShieldArchive.ReadBytes(stream, member);
+        string tempDirectory = ScratchSpace.Create();
+        string tempFile = Path.Combine(tempDirectory, "entry.bin");
+        File.WriteAllBytes(tempFile, bytes);
+        return new TempFileStream(tempFile, tempDirectory);
+      }
+    }
+
+    throw new FileNotFoundException($"'{relativePath}' was not found in {path}.");
   }
 
   public void ReadEach<T>(string path, Func<SourceFile, Stream, T> read, Action<SourceFile, T> collect, Action<SourceFile, SourceReadNotice>? starting = null, CancellationToken cancellationToken = default)
@@ -254,6 +310,64 @@ internal static class ArchivePaths
     string extension = Path.GetExtension(path);
     return extension.Equals(".msi", StringComparison.OrdinalIgnoreCase)
       || extension.Equals(".msm", StringComparison.OrdinalIgnoreCase);
+  }
+
+  public static bool IsZName(string path)
+  {
+    return Path.GetExtension(path).Equals(".z", StringComparison.OrdinalIgnoreCase);
+  }
+
+  public static bool LooksLikeInstallShield(string path)
+  {
+    return LooksLikeInstallShieldZ(path) || LooksLikeInstallShieldInstaller(path);
+  }
+
+  public static bool LooksLikeInstallShieldZ(string path)
+  {
+    return IsZName(path) && FileHasSignature(path, InstallShieldSignatures.Z);
+  }
+
+  public static bool LooksLikeInstallShieldInstaller(string path)
+  {
+    return IsExpandName(path) && FileHasSignature(path, InstallShieldSignatures.Installer);
+  }
+
+  public static bool HasSignature(Stream stream, ReadOnlySpan<byte> signature)
+  {
+    long position = 0;
+    if (stream.CanSeek)
+    {
+      position = stream.Position;
+      stream.Position = 0;
+    }
+
+    byte[] buffer = new byte[signature.Length];
+    int read = stream.Read(buffer, 0, buffer.Length);
+    if (stream.CanSeek)
+    {
+      stream.Position = position;
+    }
+
+    return InstallShieldSignatures.StartsWith(buffer.AsSpan(0, read), signature);
+  }
+
+  private static bool FileHasSignature(string path, ReadOnlySpan<byte> signature)
+  {
+    try
+    {
+      using (FileStream stream = File.OpenRead(path))
+      {
+        return HasSignature(stream, signature);
+      }
+    }
+    catch (IOException)
+    {
+      return false;
+    }
+    catch (UnauthorizedAccessException)
+    {
+      return false;
+    }
   }
 
   public static bool IsExpandName(string path)
