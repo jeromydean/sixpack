@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Xml.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using SixPack.Core.Certificates;
@@ -13,6 +14,24 @@ namespace SixPack.Tests;
 
 public class CoreTests
 {
+  [Fact]
+  public void Package_manifest_template_keeps_the_package_identity()
+  {
+    using Stream stream = PackageManifestTemplate.Open();
+    XDocument document = XDocument.Load(stream);
+    Assert.Empty(document.DescendantNodes().OfType<XComment>());
+    XElement identity = document.Descendants().Single(element => element.Name.LocalName == "Identity");
+    Assert.Equal("VisualStudio6Enterprise", (string?)identity.Attribute("Name"));
+    Assert.Equal("CN=VS6 MSIX Dev", (string?)identity.Attribute("Publisher"));
+    Assert.Equal("1.0.0.0", (string?)identity.Attribute("Version"));
+    Assert.Equal("x64", (string?)identity.Attribute("ProcessorArchitecture"));
+    XElement publisher = document.Descendants().Single(element => element.Name.LocalName == "PublisherDisplayName");
+    Assert.Equal("VS6 MSIX Dev", publisher.Value);
+    Assert.Equal(31, document.Descendants().Count(element => element.Name.LocalName == "Application"));
+    Assert.DoesNotContain("desktop-osft8tg", document.ToString(), StringComparison.OrdinalIgnoreCase);
+    Assert.DoesNotContain("Skipped", document.ToString(), StringComparison.Ordinal);
+  }
+
   [Fact]
   public void Catalog_lists_decoded_vfs_paths()
   {

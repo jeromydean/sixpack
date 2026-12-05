@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="..\..\catalog\inventory.json" LogicalName="SixPack.Core.Inventory.inventory.json" />
+    <EmbeddedResource Include="..\..\catalog\AppxManifest.xml" LogicalName="SixPack.Core.Catalog.AppxManifest.xml" />
     <InternalsVisibleTo Include="SixPack.Tests" />
   </ItemGroup>
 
