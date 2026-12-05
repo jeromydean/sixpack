@@ -47,6 +47,14 @@ public class CoreTests
     Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/win32/SSEXP.EXE"
       && entry.Sha256 == "a955e2238b770fc4cd891fb540a1370f1ba48e290bcdc0e73da757b301b45ce3"
       && entry.Size == 27648);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VS-Ent98/vmodeler/ROSE.INI"
+      && entry.Sha256 == "89f029cd5b2196d3fdc5c753db3b56a4b4087dcc7bb6714d361db90e16a51d86"
+      && entry.Size == 6063);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/srcsafe.ini"
+      && entry.Sha256 == "905253b2e5cf9d85408e188b078c18ea09e8752a88b9ddaedfbd286d4a402669"
+      && entry.Size == 1068);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "Windows/VB.INI" && CreatedFiles.CanCreate(entry));
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "Windows/mdm.ini" && CreatedFiles.CanCreate(entry));
     Assert.Contains(inventory.Entries, entry => entry.RelativePath.StartsWith("Common Programs/", StringComparison.Ordinal) && !entry.Required);
     Assert.Contains(inventory.Entries, entry => EmptyFiles.CanCreate(entry) && entry.Required);
     Assert.All(inventory.Entries.Where(entry => entry.Size == 0), entry => Assert.True(EmptyFiles.CanCreate(entry)));
@@ -69,6 +77,9 @@ public class CoreTests
     string runtime = MissingFileGuide.WhereToLook("SystemX86/MSVBVM60.DLL");
     Assert.Contains("SysWOW64", runtime, StringComparison.Ordinal);
     Assert.Contains("6.00.9848", runtime, StringComparison.Ordinal);
+
+    string ini = MissingFileGuide.WhereToLook("Windows/VB.INI");
+    Assert.Contains("SixPack writes this file", ini, StringComparison.Ordinal);
 
     string commonControls = MissingFileGuide.WhereToLook("ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VB/Controls/Controls_Backup/comctl32.dll");
     Assert.Contains("Windows 10 21H2", commonControls, StringComparison.Ordinal);
@@ -166,6 +177,56 @@ public class CoreTests
     {
       Directory.Delete(root, recursive: true);
     }
+  }
+
+  [Fact]
+  public void Created_ini_text_matches_the_catalog_hash()
+  {
+    Sha256FileHasher hasher = new();
+    foreach (CreatedFiles.CreatedFile file in CreatedFiles.Files)
+    {
+      byte[] bytes = System.Text.Encoding.ASCII.GetBytes(file.Text);
+      Assert.True(file.Size == bytes.Length, file.Name);
+      Assert.True(file.Sha256 == hasher.Hash(new MemoryStream(bytes)), file.Name);
+    }
+  }
+
+  [Fact]
+  public void Match_writes_setup_ini_files_without_a_source()
+  {
+    Sha256FileHasher hasher = new();
+    List<InventoryEntry> entries = [];
+    foreach (CreatedFiles.CreatedFile file in CreatedFiles.Files)
+    {
+      entries.Add(new InventoryEntry("Windows/" + file.Name, file.Sha256, file.Size, true));
+    }
+
+    entries.Add(new InventoryEntry("Common AppData/Microsoft/Machine Debug Manager/mdm.ini", CreatedFiles.Files[0].Sha256, CreatedFiles.Files[0].Size, false));
+    entries.Add(new InventoryEntry("Common/VSS/data/names.dat", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 4, true));
+    MatchService match = new(new UnusedOpener(), hasher, new MemoryInventory(entries));
+    MatchResult result = match.Match([]);
+    Assert.Equal(5, result.FoundRequiredCount);
+    Assert.Contains(result.Found, entry => entry.RelativePath == "Common AppData/Microsoft/Machine Debug Manager/mdm.ini");
+    Assert.Contains(result.Missing, entry => entry.RelativePath == "Common/VSS/data/names.dat");
+    Assert.Empty(result.Unexpected);
+    Assert.Contains("writes 5 ini files", result.Message, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void Installed_ini_text_adds_the_setup_lines()
+  {
+    string rose = "TimeStampLog=Yes\r\n\r\n[Visual Modeler Script Events]\r\n";
+    string rosePath = "ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VS-Ent98/vmodeler/ROSE.INI";
+    string added = InstalledIniText.Apply(rosePath, rose);
+    Assert.Contains("TimeStampLog=Yes\r\nVisibilityAsIcons=Yes\r\n", added, StringComparison.Ordinal);
+    Assert.Equal(added, InstalledIniText.Apply(rosePath, added));
+
+    string srcsafe = "File_Types = VB(*.bas)";
+    string srcsafePath = "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/srcsafe.ini";
+    string images = InstalledIniText.Apply(srcsafePath, srcsafe);
+    Assert.EndsWith("\r\nImg_File = HTMLFILE.GIF\r\nImg_Folder = FOLDER.GIF\r\n", images, StringComparison.Ordinal);
+    Assert.Equal(images, InstalledIniText.Apply(srcsafePath, images));
+    Assert.Equal(srcsafe, InstalledIniText.Apply("ProgramFilesX86/Microsoft Visual Studio/Common/VSS/template/SRCSAFE.INI", srcsafe));
   }
 
   [Fact]

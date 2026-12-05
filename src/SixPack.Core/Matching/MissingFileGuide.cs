@@ -39,6 +39,21 @@ public static class MissingFileGuide
       return "KB 837910, inside VB6MouseWheel.exe (also called \"VB6 Mouse Wheel.exe\"). Microsoft removed this download; search that file name.";
     }
 
+    if (CreatedFiles.IsCreatedName(relativePath))
+    {
+      return "SixPack writes this file. It is not on the discs or the service packs.";
+    }
+
+    if (relativePath.Contains("/vmodeler/ROSE.INI", StringComparison.OrdinalIgnoreCase))
+    {
+      return "VSE600ENU1. The catalog hash is that disc file, 6,063 bytes. The layout adds VisibilityAsIcons=Yes.";
+    }
+
+    if (relativePath.EndsWith("/VSS/srcsafe.ini", StringComparison.OrdinalIgnoreCase))
+    {
+      return "VSE600ENU2 and VSE600ENU1 carry the same srcsafe.ini, 1,068 bytes. The catalog hash is that file. The layout adds Img_File and Img_Folder.";
+    }
+
     if (name.Equals("MSVBVM60.DLL", StringComparison.OrdinalIgnoreCase))
     {
       return "Windows already includes this runtime as C:\\Windows\\SysWOW64\\MSVBVM60.DLL, version 6.00.9848. SixPack counts that copy when the SHA-256 matches. Service Pack 6 ships older build 6.0.97.82, which does not match.";

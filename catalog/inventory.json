@@ -10988,8 +10988,8 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VS-Ent98/vmodeler/ROSE.INI",
-      "sha256": "5a07be3c9c2f52df9958dc2a594e73b6d199bcc8cb7e30b3405c15a3487ebc37",
-      "size": 6086,
+      "sha256": "89f029cd5b2196d3fdc5c753db3b56a4b4087dcc7bb6714d361db90e16a51d86",
+      "size": 6063,
       "required": true
     },
     {
@@ -11870,8 +11870,8 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/srcsafe.ini",
-      "sha256": "fbb9690189d36fe6527c1c0b0c702baef329004761b72c326816e1bb5ee7758e",
-      "size": 1120,
+      "sha256": "905253b2e5cf9d85408e188b078c18ea09e8752a88b9ddaedfbd286d4a402669",
+      "size": 1068,
       "required": true
     },
     {

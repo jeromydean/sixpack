@@ -53,6 +53,7 @@ public sealed class MatchService : IMatchService
     List<InventoryEntry> found = [];
     int foundRequired = 0;
     int createdEmpty = 0;
+    int createdSetup = 0;
     foreach (InventoryEntry entry in _inventory.Entries)
     {
       if (EmptyFiles.CanCreate(entry))
@@ -62,6 +63,18 @@ public sealed class MatchService : IMatchService
           found.Add(entry);
           foundRequired++;
           createdEmpty++;
+        }
+
+        continue;
+      }
+
+      if (CreatedFiles.CanCreate(entry))
+      {
+        found.Add(entry);
+        if (entry.Required)
+        {
+          foundRequired++;
+          createdSetup++;
         }
 
         continue;
@@ -145,6 +158,11 @@ public sealed class MatchService : IMatchService
     if (createdEmpty > 0)
     {
       message += $" SixPack creates {createdEmpty:N0} zero-length file{(createdEmpty == 1 ? "" : "s")} instead of searching your sources for them.";
+    }
+
+    if (createdSetup > 0)
+    {
+      message += $" SixPack writes {createdSetup:N0} ini file{(createdSetup == 1 ? "" : "s")} instead of searching your sources for them.";
     }
 
     if (creditedWindows > 0)
@@ -327,7 +345,7 @@ public sealed class MatchService : IMatchService
 
     void Note(string relativePath, string hash)
     {
-      if (EmptyFiles.IsEmptyHash(hash))
+      if (EmptyFiles.IsEmptyHash(hash) || CreatedFiles.IsCreatedHash(hash))
       {
         return;
       }
