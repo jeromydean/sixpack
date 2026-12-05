@@ -207,6 +207,7 @@ internal static class SevenZipScan
         AttributesToSkip = FileAttributes.ReparsePoint,
       };
       string root = Path.GetFullPath(work.DiskPath!);
+      List<DiskCab> chained = [];
       foreach (string full in Directory.EnumerateFiles(root, "*", options))
       {
         if (_error is not null)
@@ -222,7 +223,13 @@ internal static class SevenZipScan
 
         FileInfo info = new(full);
         SourceFile file = new(relative, info.Length);
-        if (work.Depth < MaxArchiveDepth && (ArchivePaths.IsArchiveExtension(full) || (ArchivePaths.IsExe(full) && ArchivePaths.LooksLikeIExpress(full))))
+        bool archive = work.Depth < MaxArchiveDepth && (ArchivePaths.IsArchiveExtension(full) || (ArchivePaths.IsExe(full) && ArchivePaths.LooksLikeIExpress(full)));
+        if (archive && CabLinkReader.TryReadFile(full, out CabLink link) && link.IsChained)
+        {
+          SubmitDisk(file, full, null);
+          chained.Add(new DiskCab(full, relative, info.Length, link));
+        }
+        else if (archive)
         {
           SubmitDisk(file, full, null);
           AddArchive(new ArchiveWork
@@ -240,10 +247,88 @@ internal static class SevenZipScan
           SubmitDisk(file, full, null);
         }
       }
+
+      OpenDiskCabinetSets(chained, work.Depth);
+    }
+
+    private readonly record struct DiskCab(string FullPath, string Relative, long Size, CabLink Link);
+
+    private void OpenDiskCabinetSets(List<DiskCab> cabs, int depth)
+    {
+      if (cabs.Count == 0)
+      {
+        return;
+      }
+
+      Dictionary<string, DiskCab> byName = new(StringComparer.OrdinalIgnoreCase);
+      foreach (DiskCab cab in cabs)
+      {
+        byName[Path.GetFileName(cab.FullPath)] = cab;
+      }
+
+      HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+      foreach (DiskCab cab in cabs)
+      {
+        string name = Path.GetFileName(cab.FullPath);
+        if (seen.Contains(name))
+        {
+          continue;
+        }
+
+        if (cab.Link.Previous.Length > 0 && byName.ContainsKey(Path.GetFileName(cab.Link.Previous)))
+        {
+          continue;
+        }
+
+        List<DiskCab> chain = [];
+        DiskCab cursor = cab;
+        while (seen.Add(Path.GetFileName(cursor.FullPath)))
+        {
+          chain.Add(cursor);
+          if (cursor.Link.Next.Length == 0 || !byName.TryGetValue(Path.GetFileName(cursor.Link.Next), out DiskCab next))
+          {
+            break;
+          }
+
+          cursor = next;
+        }
+
+        DiskCab head = chain[0];
+        AddArchive(new ArchiveWork
+        {
+          DiskPath = head.FullPath,
+          Prefix = head.Relative,
+          Depth = depth,
+          Notify = true,
+          Size = head.Size,
+          ContainerHashed = true,
+          FollowCabinets = chain.Count > 1,
+          Formats = chain.Count > 1 ? [ArchiveFormats.Cab] : null,
+        });
+      }
+
+      foreach (DiskCab cab in cabs)
+      {
+        if (seen.Contains(Path.GetFileName(cab.FullPath)))
+        {
+          continue;
+        }
+
+        AddArchive(new ArchiveWork
+        {
+          DiskPath = cab.FullPath,
+          Prefix = cab.Relative,
+          Depth = depth,
+          Notify = true,
+          Size = cab.Size,
+          ContainerHashed = true,
+        });
+      }
     }
 
     private void ReadArchive(ArchiveWork work)
     {
+      AttachCabinetNeighbors(work);
       string display = work.Prefix.Length > 0 ? work.Prefix : Path.GetFileName(work.DiskPath ?? "");
       if (work.Notify)
       {
@@ -353,6 +438,7 @@ internal static class SevenZipScan
 
       indices.Sort();
       SinkState sink = new();
+      List<ArchiveWork> parked = [];
       try
       {
         session.Extract(indices.ToArray(), (index, _) =>
@@ -361,14 +447,21 @@ internal static class SevenZipScan
           ThrowIfStopped();
           ArchiveItem item = items[index];
           string relative = display.Length == 0 ? item.Name : display + "/" + item.Name;
-          OpenSink opened = OpenSinkFor(work, new SourceFile(relative, item.Size), item);
+          OpenSink opened = OpenSinkFor(work, new SourceFile(relative, item.Size), item, parked);
           sink.Arm(opened);
           return opened.Stream;
         }, (_, _) => sink.Commit());
         sink.Commit();
+        OpenParkedCabinets(parked);
+        parked.Clear();
       }
       finally
       {
+        foreach (ArchiveWork pending in parked)
+        {
+          pending.Dispose();
+        }
+
         sink.Abort();
       }
     }
@@ -436,12 +529,12 @@ internal static class SevenZipScan
       }
     }
 
-    private OpenSink OpenSinkFor(ArchiveWork work, SourceFile file, ArchiveItem item)
+    private OpenSink OpenSinkFor(ArchiveWork work, SourceFile file, ArchiveItem item, List<ArchiveWork> parked)
     {
       if (work.Depth + 1 < MaxArchiveDepth && ArchivePaths.IsArchiveExtension(item.Name))
       {
         Capture capture = Capture.Create(this, item.Size, ArchivePaths.NestedFileName(item.Name));
-        return new OpenSink(new StreamOut(capture), () => capture.CommitArchive(this, file, work.Depth + 1), capture.Abort);
+        return new OpenSink(new StreamOut(capture), () => capture.CommitArchive(this, file, work.Depth + 1, parked), capture.Abort);
       }
 
       Pipe pipe = CreatePipe();
@@ -467,18 +560,28 @@ internal static class SevenZipScan
     private ArchiveSession OpenWork(ArchiveWork work, string display)
     {
       Guid[] formats = work.Formats ?? FormatsFor(work);
+      CabVolumeCallback? volumes = null;
+      if (work.FollowCabinets && work.DiskPath is not null)
+      {
+        string? directory = Path.GetDirectoryName(work.DiskPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+          volumes = new CabVolumeCallback(directory);
+        }
+      }
+
       if (work.OwnedStream is not null)
       {
         work.OwnedStream.Position = 0;
-        return ArchiveSession.Open(work.OwnedStream, formats, display, leaveOpen: true);
+        return ArchiveSession.Open(work.OwnedStream, formats, display, leaveOpen: true, volumes);
       }
 
-      if (work.Formats is not null)
+      if (work.Formats is not null || volumes is not null)
       {
         FileStream stream = OpenDisk(work.DiskPath!);
         try
         {
-          return ArchiveSession.Open(stream, work.Formats, display, leaveOpen: false);
+          return ArchiveSession.Open(stream, formats, display, leaveOpen: false, volumes);
         }
         catch
         {
@@ -488,6 +591,192 @@ internal static class SevenZipScan
       }
 
       return ArchiveSession.Open(work.DiskPath!);
+    }
+
+    private static void AttachCabinetNeighbors(ArchiveWork work)
+    {
+      if (work.FollowCabinets || work.IsDirectory || work.DiskPath is null)
+      {
+        return;
+      }
+
+      bool cabinet = Path.GetExtension(work.DiskPath).Equals(".cab", StringComparison.OrdinalIgnoreCase);
+      if (!cabinet && work.Formats is not null)
+      {
+        foreach (Guid format in work.Formats)
+        {
+          if (format == ArchiveFormats.Cab)
+          {
+            cabinet = true;
+          }
+        }
+      }
+
+      if (!cabinet || !CabLinkReader.TryReadFile(work.DiskPath, out CabLink link) || !link.IsChained)
+      {
+        return;
+      }
+
+      string? directory = Path.GetDirectoryName(work.DiskPath);
+      if (string.IsNullOrEmpty(directory))
+      {
+        return;
+      }
+
+      if (File.Exists(Path.Combine(directory, Path.GetFileName(link.Next))) || File.Exists(Path.Combine(directory, Path.GetFileName(link.Previous))))
+      {
+        work.FollowCabinets = true;
+        work.Formats ??= [ArchiveFormats.Cab];
+      }
+    }
+
+    private void OpenParkedCabinets(List<ArchiveWork> parked)
+    {
+      if (parked.Count == 0)
+      {
+        return;
+      }
+
+      List<ArchiveWork> mine = [.. parked];
+      parked.Clear();
+      HashSet<ArchiveWork> owned = [.. mine];
+      try
+      {
+        Dictionary<string, ArchiveWork> byName = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<ArchiveWork, CabLink> links = [];
+        foreach (ArchiveWork work in mine)
+        {
+          if (!owned.Contains(work))
+          {
+            continue;
+          }
+
+          if (!TryReadParkedLink(work, out CabLink link))
+          {
+            owned.Remove(work);
+            AddArchive(work);
+            continue;
+          }
+
+          byName[Path.GetFileName(work.Prefix)] = work;
+          links[work] = link;
+        }
+
+        HashSet<ArchiveWork> seen = [];
+        foreach (ArchiveWork work in links.Keys)
+        {
+          if (!owned.Contains(work) || seen.Contains(work))
+          {
+            continue;
+          }
+
+          CabLink link = links[work];
+          if (link.Previous.Length > 0 && byName.ContainsKey(Path.GetFileName(link.Previous)))
+          {
+            continue;
+          }
+
+          List<ArchiveWork> chain = [];
+          ArchiveWork cursor = work;
+          while (owned.Contains(cursor) && seen.Add(cursor))
+          {
+            chain.Add(cursor);
+            CabLink cursorLink = links[cursor];
+            if (cursorLink.Next.Length == 0 || !byName.TryGetValue(Path.GetFileName(cursorLink.Next), out ArchiveWork? next))
+            {
+              break;
+            }
+
+            cursor = next;
+          }
+
+          if (chain.Count == 1)
+          {
+            owned.Remove(chain[0]);
+            AddArchive(chain[0]);
+            continue;
+          }
+
+          string setDirectory = ScratchSpace.Create();
+          try
+          {
+            foreach (ArchiveWork part in chain)
+            {
+              string destination = Path.Combine(setDirectory, Path.GetFileName(part.Prefix));
+              CopyCabinet(part, destination);
+              owned.Remove(part);
+              part.Dispose();
+            }
+
+            ArchiveWork head = chain[0];
+            AddArchive(new ArchiveWork
+            {
+              DiskPath = Path.Combine(setDirectory, Path.GetFileName(head.Prefix)),
+              Prefix = head.Prefix,
+              Depth = head.Depth,
+              Notify = true,
+              Size = head.Size,
+              ContainerHashed = true,
+              FollowCabinets = true,
+              Formats = [ArchiveFormats.Cab],
+              TempDirectory = setDirectory,
+            });
+          }
+          catch
+          {
+            ScratchSpace.Delete(setDirectory);
+            throw;
+          }
+        }
+
+        foreach (ArchiveWork work in owned)
+        {
+          AddArchive(work);
+        }
+
+        owned.Clear();
+      }
+      catch
+      {
+        foreach (ArchiveWork work in owned)
+        {
+          work.Dispose();
+        }
+
+        throw;
+      }
+    }
+
+    private static bool TryReadParkedLink(ArchiveWork work, out CabLink link)
+    {
+      link = default;
+      if (work.OwnedStream is not null)
+      {
+        return CabLinkReader.TryRead(work.OwnedStream, out link) && link.IsChained;
+      }
+
+      if (work.DiskPath is null)
+      {
+        return false;
+      }
+
+      return CabLinkReader.TryReadFile(work.DiskPath, out link) && link.IsChained;
+    }
+
+    private static void CopyCabinet(ArchiveWork work, string destination)
+    {
+      if (work.OwnedStream is not null)
+      {
+        work.OwnedStream.Position = 0;
+        using (FileStream file = new(destination, FileMode.Create, FileAccess.Write, FileShare.Read))
+        {
+          work.OwnedStream.CopyTo(file);
+        }
+
+        return;
+      }
+
+      File.Copy(work.DiskPath!, destination, overwrite: true);
     }
 
     private bool IsSelfExtractor(ArchiveWork work)
@@ -792,6 +1081,8 @@ internal static class SevenZipScan
       public bool TopLevel { get; set; }
 
       public bool ContainerHashed { get; set; }
+
+      public bool FollowCabinets { get; set; }
 
       public bool Notify { get; set; }
 
@@ -1193,7 +1484,7 @@ internal static class SevenZipScan
         return new Capture(scan, file, directory, disk, 0);
       }
 
-      public void CommitArchive(Scan<T> scan, SourceFile file, int depth)
+      public void CommitArchive(Scan<T> scan, SourceFile file, int depth, List<ArchiveWork> parked)
       {
         HashContainer(scan, file);
         ArchiveWork nested = new()
@@ -1207,6 +1498,12 @@ internal static class SevenZipScan
           ReleaseReserved = scan.ReleaseNested,
         };
         HandOff(nested);
+        if (TryReadParkedLink(nested, out _))
+        {
+          parked.Add(nested);
+          return;
+        }
+
         scan.AddArchive(nested);
       }
 

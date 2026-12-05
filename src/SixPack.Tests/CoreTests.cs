@@ -524,6 +524,136 @@ public class CoreTests
     AssertScratchIsClear();
   }
 
+  [Fact]
+  public void ReadEach_joins_a_cabinet_that_spans_multiple_files()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-span-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    try
+    {
+      byte[] payload = new byte[120000];
+      Random.Shared.NextBytes(payload);
+      string payloadPath = Path.Combine(root, "payload.bin");
+      File.WriteAllBytes(payloadPath, payload);
+      string expected = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
+      string set = Path.Combine(root, "set");
+      Directory.CreateDirectory(set);
+      string directive = Path.Combine(root, "span.ddf");
+      File.WriteAllText(directive, ".Set Cabinet=on\r\n.Set Compress=on\r\n.Set MaxDiskSize=51200\r\n.Set CabinetNameTemplate=part*.cab\r\n.Set DiskDirectoryTemplate=" + set + "\r\npayload.bin\r\n");
+      using (Process process = new())
+      {
+        process.StartInfo = new ProcessStartInfo
+        {
+          FileName = "makecab.exe",
+          Arguments = "/F \"" + directive + "\"",
+          WorkingDirectory = root,
+          UseShellExecute = false,
+          CreateNoWindow = true,
+          RedirectStandardOutput = true,
+          RedirectStandardError = true,
+        };
+        Assert.True(process.Start());
+        string output = process.StandardOutput.ReadToEnd();
+        string error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, output + error);
+      }
+
+      string[] cabinets = Directory.GetFiles(set, "part*.cab");
+      Assert.True(cabinets.Length > 1, "makecab did not split the cabinet.");
+      string zipPath = Path.Combine(root, "parts.zip");
+      using (FileStream zipStream = File.Create(zipPath))
+      using (System.IO.Compression.ZipArchive zip = new(zipStream, System.IO.Compression.ZipArchiveMode.Create))
+      {
+        foreach (string cabinet in cabinets)
+        {
+          System.IO.Compression.ZipArchiveEntry entry = zip.CreateEntry(Path.GetFileName(cabinet));
+          using (Stream writer = entry.Open())
+          using (FileStream reader = File.OpenRead(cabinet))
+          {
+            reader.CopyTo(writer);
+          }
+        }
+      }
+
+      SevenZipSourceOpener opener = new();
+      Sha256FileHasher hasher = new();
+      int payloadFiles = 0;
+      opener.ReadEach(zipPath, (file, stream) =>
+      {
+        if (file.RelativePath.EndsWith("payload.bin", StringComparison.OrdinalIgnoreCase))
+        {
+          payloadFiles++;
+          Assert.Equal(expected, hasher.Hash(stream));
+        }
+        else
+        {
+          stream.CopyTo(Stream.Null);
+        }
+      });
+      Assert.Equal(1, payloadFiles);
+
+      payloadFiles = 0;
+      opener.ReadEach(set, (file, stream) =>
+      {
+        if (file.RelativePath.EndsWith("payload.bin", StringComparison.OrdinalIgnoreCase))
+        {
+          payloadFiles++;
+          Assert.Equal(expected, hasher.Hash(stream));
+        }
+        else
+        {
+          stream.CopyTo(Stream.Null);
+        }
+      });
+      Assert.Equal(1, payloadFiles);
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
+  public void ReadEach_joins_service_pack_5_cabinets_when_present()
+  {
+    string? exe = FindServicePack("vs6sp5.exe");
+    if (exe is null)
+    {
+      return;
+    }
+
+    SevenZipSourceOpener opener = new();
+    Sha256FileHasher hasher = new();
+    string wizard = "";
+    string dataAccess = "";
+    string sourceZip = "";
+    opener.ReadEach(exe, (file, stream) =>
+    {
+      if (file.RelativePath.EndsWith("VFP98/wizards/wzform.app", StringComparison.OrdinalIgnoreCase))
+      {
+        wizard = hasher.Hash(stream);
+      }
+      else if (file.RelativePath.EndsWith("common/ide/ide98/redist/mdac_typ.exe", StringComparison.OrdinalIgnoreCase))
+      {
+        dataAccess = hasher.Hash(stream);
+      }
+      else if (file.RelativePath.EndsWith("VFP98/tools/xsource/xsource.zip", StringComparison.OrdinalIgnoreCase))
+      {
+        sourceZip = hasher.Hash(stream);
+      }
+      else
+      {
+        stream.CopyTo(Stream.Null);
+      }
+    });
+    Assert.Equal("738335760edfd448138b374677bdcf5961ea0804e6b93a5b89b5b9261726a26d", wizard);
+    Assert.Equal("b4893e0fbae52c19e0da0cd699fcf6ce066c91b7c1c12e36095709a32e3af6c0", dataAccess);
+    Assert.Equal("431e2ad2db4abf794094a8765f77c36df5632ecc870cd344eb0afc49943232dd", sourceZip);
+    AssertScratchIsClear();
+  }
+
   private static string? FindServicePack(string name)
   {
     DirectoryInfo? directory = new(AppContext.BaseDirectory);

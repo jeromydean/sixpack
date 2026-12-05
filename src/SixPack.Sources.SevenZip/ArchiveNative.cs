@@ -139,6 +139,7 @@ internal sealed class ArchiveSession : IDisposable
   private IInArchive? _archive;
   private InStream? _input;
   private Stream? _stream;
+  private IArchiveOpenCallback? _callback;
   private readonly bool _leaveOpen;
 
   private ArchiveSession(IInArchive archive, Stream stream, bool leaveOpen)
@@ -164,10 +165,11 @@ internal sealed class ArchiveSession : IDisposable
     }
   }
 
-  public static ArchiveSession Open(Stream stream, Guid[] formats, string displayName, bool leaveOpen)
+  public static ArchiveSession Open(Stream stream, Guid[] formats, string displayName, bool leaveOpen, IArchiveOpenCallback? openCallback = null)
   {
     if (formats.Length == 0)
     {
+      DisposeCallback(openCallback);
       throw new ArchiveOpenException(displayName);
     }
 
@@ -183,11 +185,12 @@ internal sealed class ArchiveSession : IDisposable
       InStream input = new(stream);
       ulong check = 8L * 1024 * 1024;
       stream.Position = 0;
-      int opened = archive.Open(input, ref check, IntPtr.Zero);
+      int opened = archive.Open(input, ref check, openCallback);
       if (opened == 0)
       {
         ArchiveSession session = new(archive, stream, leaveOpen);
         session._input = input;
+        session._callback = openCallback;
         return session;
       }
 
@@ -202,7 +205,16 @@ internal sealed class ArchiveSession : IDisposable
       Release(archive);
     }
 
+    DisposeCallback(openCallback);
     throw new ArchiveOpenException(displayName);
+  }
+
+  private static void DisposeCallback(IArchiveOpenCallback? openCallback)
+  {
+    if (openCallback is IDisposable disposable)
+    {
+      disposable.Dispose();
+    }
   }
 
   public ArchiveItem GetItem(uint index)
@@ -261,6 +273,8 @@ internal sealed class ArchiveSession : IDisposable
       _stream?.Dispose();
     }
 
+    DisposeCallback(_callback);
+    _callback = null;
     _input = null;
     _stream = null;
   }
@@ -466,12 +480,34 @@ internal interface IArchiveExtractCallback
 }
 
 [ComImport]
+[Guid("23170F69-40C1-278A-0000-000600100000")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IArchiveOpenCallback
+{
+  void SetTotal(IntPtr files, IntPtr bytes);
+
+  void SetCompleted(IntPtr files, IntPtr bytes);
+}
+
+[ComImport]
+[Guid("23170F69-40C1-278A-0000-000600300000")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IArchiveOpenVolumeCallback
+{
+  [PreserveSig]
+  int GetProperty(uint propertyId, ref PropVariant value);
+
+  [PreserveSig]
+  int GetStream([MarshalAs(UnmanagedType.LPWStr)] string name, [MarshalAs(UnmanagedType.Interface)] out IInStream? stream);
+}
+
+[ComImport]
 [Guid("23170F69-40C1-278A-0000-000600600000")]
 [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IInArchive
 {
   [PreserveSig]
-  int Open(IInStream stream, ref ulong maxCheckStartPosition, IntPtr openCallback);
+  int Open(IInStream stream, ref ulong maxCheckStartPosition, [MarshalAs(UnmanagedType.Interface)] IArchiveOpenCallback? openCallback);
 
   void Close();
 
@@ -613,5 +649,169 @@ internal sealed class ExtractCallback : IArchiveExtractCallback
     {
       Error ??= ex;
     }
+  }
+}
+
+internal readonly record struct CabLink(ushort SetId, ushort Index, string Previous, string Next)
+{
+  public bool IsChained => Previous.Length > 0 || Next.Length > 0;
+}
+
+internal static class CabLinkReader
+{
+  public static bool TryReadFile(string path, out CabLink link)
+  {
+    using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+    {
+      return TryRead(stream, out link);
+    }
+  }
+
+  public static bool TryRead(Stream stream, out CabLink link)
+  {
+    link = default;
+    if (!stream.CanSeek)
+    {
+      return false;
+    }
+
+    long position = stream.Position;
+    try
+    {
+      byte[] buffer = new byte[512];
+      int read = stream.Read(buffer);
+      if (read < 36 || buffer[0] != (byte)'M' || buffer[1] != (byte)'S' || buffer[2] != (byte)'C' || buffer[3] != (byte)'F')
+      {
+        return false;
+      }
+
+      ushort flags = BitConverter.ToUInt16(buffer, 30);
+      ushort setId = BitConverter.ToUInt16(buffer, 32);
+      ushort index = BitConverter.ToUInt16(buffer, 34);
+      int cursor = 36;
+      if ((flags & 4) != 0)
+      {
+        if (read < cursor + 4)
+        {
+          return false;
+        }
+
+        int reserved = BitConverter.ToUInt16(buffer, cursor);
+        cursor += 4 + reserved;
+      }
+
+      string previous = "";
+      string next = "";
+      if ((flags & 1) != 0)
+      {
+        if (!ReadString(buffer, read, ref cursor, out previous) || !ReadString(buffer, read, ref cursor, out _))
+        {
+          return false;
+        }
+      }
+
+      if ((flags & 2) != 0 && !ReadString(buffer, read, ref cursor, out next))
+      {
+        return false;
+      }
+
+      link = new CabLink(setId, index, previous, next);
+      return true;
+    }
+    finally
+    {
+      stream.Position = position;
+    }
+  }
+
+  private static bool ReadString(byte[] buffer, int length, ref int cursor, out string value)
+  {
+    value = "";
+    if (cursor >= length)
+    {
+      return false;
+    }
+
+    int end = cursor;
+    while (end < length && buffer[end] != 0)
+    {
+      end++;
+    }
+
+    if (end >= length)
+    {
+      return false;
+    }
+
+    value = System.Text.Encoding.ASCII.GetString(buffer, cursor, end - cursor);
+    cursor = end + 1;
+    return true;
+  }
+}
+
+[ComVisible(true)]
+internal sealed class CabVolumeCallback : IArchiveOpenCallback, IArchiveOpenVolumeCallback, IDisposable
+{
+  private readonly string _directory;
+  private readonly List<Stream> _streams = [];
+  private readonly List<InStream> _wrappers = [];
+  private bool _disposed;
+
+  public CabVolumeCallback(string directory)
+  {
+    _directory = directory;
+  }
+
+  public void SetTotal(IntPtr files, IntPtr bytes)
+  {
+  }
+
+  public void SetCompleted(IntPtr files, IntPtr bytes)
+  {
+  }
+
+  public int GetProperty(uint propertyId, ref PropVariant value)
+  {
+    value = default;
+    return 0;
+  }
+
+  public int GetStream(string name, out IInStream? stream)
+  {
+    stream = null;
+    if (_disposed || string.IsNullOrEmpty(name))
+    {
+      return 1;
+    }
+
+    string fileName = Path.GetFileName(name.Replace('/', Path.DirectorySeparatorChar));
+    string path = Path.Combine(_directory, fileName);
+    if (!File.Exists(path))
+    {
+      return 1;
+    }
+
+    FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+    InStream wrapper = new(file);
+    _streams.Add(file);
+    _wrappers.Add(wrapper);
+    stream = wrapper;
+    return 0;
+  }
+
+  public void Dispose()
+  {
+    if (_disposed)
+    {
+      return;
+    }
+
+    _disposed = true;
+    foreach (Stream stream in _streams)
+    {
+      stream.Dispose();
+    }
+
+    _streams.Clear();
   }
 }
