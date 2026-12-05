@@ -270,7 +270,13 @@ public sealed class MatchService : IMatchService
         return;
       }
 
-      if (remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue) && queue.Count > 0)
+      if (!remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue))
+      {
+        unexpected.Add(relativePath);
+        return;
+      }
+
+      while (queue.Count > 0)
       {
         InventoryEntry match = queue.Dequeue();
         found.Add(match);
@@ -278,10 +284,6 @@ public sealed class MatchService : IMatchService
         {
           foundRequired++;
         }
-      }
-      else
-      {
-        unexpected.Add(relativePath);
       }
     }
 

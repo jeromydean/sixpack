@@ -188,6 +188,37 @@ public class CoreTests
   }
 
   [Fact]
+  public void Match_one_file_fills_every_row_with_its_hash()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-shared-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    try
+    {
+      File.WriteAllText(Path.Combine(root, "MSPDB60.DLL"), "same-bytes");
+      File.WriteAllText(Path.Combine(root, "MSPDB60-copy.DLL"), "same-bytes");
+      File.WriteAllText(Path.Combine(root, "extra.txt"), "nope");
+      Sha256FileHasher hasher = new();
+      string hash = hasher.Hash(new MemoryStream("same-bytes"u8.ToArray()));
+      MemoryInventory inventory = new(
+      [
+        new InventoryEntry("Common/MSDev98/Bin/MSPDB60.DLL", hash, 10, true),
+        new InventoryEntry("VB98/MSPDB60.DLL", hash, 10, true),
+        new InventoryEntry("VC98/Bin/MSPDB60.DLL", hash, 10, true),
+      ]);
+      MatchService match = new(new SevenZipSourceOpener(), hasher, inventory);
+      MatchResult result = match.Match([root]);
+      Assert.Equal(3, result.FoundRequiredCount);
+      Assert.Empty(result.Missing);
+      Assert.Contains("extra.txt", result.Unexpected);
+      Assert.DoesNotContain(result.Unexpected, path => path.Contains("MSPDB60", StringComparison.OrdinalIgnoreCase));
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
   public void Match_reads_two_folders_together()
   {
     string root = Path.Combine(Path.GetTempPath(), "sixpack-parallel-" + Guid.NewGuid().ToString("n"));
