@@ -4,10 +4,65 @@
   <img src="assets/logo.png" alt="SixPack">
 </p>
 
-SixPack builds a sideload MSIX of Visual Studio 6 from files you already own. Point it at a folder, a disc image, or an archive. It hashes what it finds, tells you if anything is still missing, and packs a match into an MSIX you can sign and install.
+**Run Visual Studio 6 Enterprise on Windows 10 and Windows 11, as a sideload MSIX.**
 
-SixPack is not Microsoft software. This repository does not contain Visual Studio, its service packs, or Microsoft artwork. You supply the files. SixPack only keeps the ones whose hashes match a published inventory.
+SixPack builds that package from discs and service packs you already own. Point it at a folder, a disc image, or an archive. It hashes what it finds, tells you if anything is still missing, and packs a complete match into an MSIX you can sign and sideload.
 
-Archives and disc images are read with 7-Zip, a separate library. InstallShield 3 archives are read with code translated from unshieldv3 and Deark. Packing and signing use `makeappx` and `signtool` from the Windows SDK Build Tools package, so a Windows SDK install is not required. Notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The catalog today is **Visual Studio 6 Enterprise**. Professional is the likely next edition. A Professional disc set is a different file list, so it will not fill this catalog.
 
-The Visual Basic and Visual C++ package fixups are built from [psf/src](psf/src). `psf/src/build-fixup.cmd` compiles them into `psf`.
+## The problem
+
+Visual Studio 6 setup is a late-1990s installer. On current 64-bit Windows it fails in ways people have been working around for years: 16-bit setup pieces, writes into system directories, and COM and DLL registration spread across the real machine. The usual advice is a stack of compatibility shims, manual file copies, and hope that the next Windows update does not undo it.
+
+SixPack does not run that installer. It lays the finished Enterprise tree into an MSIX, with the registry the programs expect, and lets Windows host the package.
+
+## What the package gives you
+
+Windows runs the package in the MSIX sandbox. File and registry changes the programs make stay inside the package, instead of being written through the real Windows directories and the real registry. That is the isolation a normal Visual Studio 6 install never had. Removing the package removes that private copy of its files and registration.
+
+This Enterprise package includes:
+
+- Visual Basic 6.0
+- Visual C++ 6.0
+- Visual FoxPro 6.0
+- Visual InterDev 6.0
+- Visual SourceSafe 6.0
+- Visual Modeler
+- the common tools from that edition, such as Spy++, Depends, and Help Workshop
+
+Small [package fixups](psf/src) go with Visual Basic, the Visual C++ IDE, and Visual Modeler, so those programs can open registry keys and resources that the sandbox would otherwise refuse. Their source is in `psf/src`.
+
+The package logo is the SixPack suitcase. Each program's Start menu tile and file-type icon are taken from that program.
+
+## What you need
+
+- Your own licensed Visual Studio 6 Enterprise media, and the service packs that belong with it, including the Visual Basic 6 cumulative update. SixPack's match list names anything still missing.
+- A 64-bit version of Windows that can sideload an MSIX.
+- A code-signing certificate. SixPack can create a self-signed one, or open a PFX you already have. Windows installs the package only after that certificate is trusted for the machine.
+
+## Build a package
+
+1. Add the discs, service packs, and any other folders or archives on the Sources step.
+2. Run the match. SixPack compares hashes to the published catalog and lists what is still missing.
+3. Create or open a signing certificate.
+4. Build. A complete match is packed as `VisualStudio6Enterprise.msix` and signed with your PFX.
+
+The signed file is written to the output folder, `%LOCALAPPDATA%\SixPack\build` unless you choose another one.
+
+## What this repository contains
+
+SixPack is an independent project. This repository contains no Visual Studio product files, service packs, or Microsoft artwork. The catalog is hashes, sizes, and paths. SixPack keeps a file only when its hash matches that list.
+
+Archives and disc images are read with 7-Zip. InstallShield 3 archives are read with code translated from unshieldv3 and Deark. Packing and signing use `makeappx` and `signtool` from the Windows SDK Build Tools package, so a Windows SDK install is not required. Notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Build SixPack
+
+SixPack targets .NET 10. From this directory:
+
+```
+dotnet run --project src/SixPack/SixPack.csproj
+```
+
+## License
+
+[MIT](LICENSE). Copyright (c) 2026 jeromydean.
