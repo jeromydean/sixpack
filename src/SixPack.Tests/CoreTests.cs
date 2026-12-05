@@ -534,6 +534,12 @@ public class CoreTests
       Reads++;
       _inner.ReadEach(path, consume, starting);
     }
+
+    public void ReadEach<T>(string path, Func<SourceFile, Stream, T> read, Action<SourceFile, T> collect, Action<SourceFile, SourceReadNotice>? starting = null, CancellationToken cancellationToken = default)
+    {
+      Reads++;
+      _inner.ReadEach(path, read, collect, starting, cancellationToken);
+    }
   }
 
   private sealed class UnusedOpener : ISourceOpener
@@ -554,6 +560,11 @@ public class CoreTests
     }
 
     public void ReadEach(string path, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting = null)
+    {
+      throw new InvalidOperationException("ReadEach should not run when the catalog is unpublished.");
+    }
+
+    public void ReadEach<T>(string path, Func<SourceFile, Stream, T> read, Action<SourceFile, T> collect, Action<SourceFile, SourceReadNotice>? starting = null, CancellationToken cancellationToken = default)
     {
       throw new InvalidOperationException("ReadEach should not run when the catalog is unpublished.");
     }

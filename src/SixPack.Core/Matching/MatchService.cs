@@ -146,13 +146,11 @@ public sealed class MatchService : IMatchService
         progress?.Report(new MatchProgress($"Opening {Label(source.Path)}", completed, -1, foundRequired));
       }
 
-      _sources.ReadEach(source.Path, (file, stream) =>
+      _sources.ReadEach(source.Path, (file, stream) => _hasher.Hash(stream), (file, hash) =>
       {
-        cancellationToken.ThrowIfCancellationRequested();
-        string hash = _hasher.Hash(stream);
-        observed.Add(new ObservedFile(file.RelativePath, hash));
         lock (gate)
         {
+          observed.Add(new ObservedFile(file.RelativePath, hash));
           Note(file.RelativePath, hash);
           completed++;
           Report(file.RelativePath, force: false);
@@ -161,7 +159,7 @@ public sealed class MatchService : IMatchService
       {
         cancellationToken.ThrowIfCancellationRequested();
         Report(file.RelativePath, force: notice == SourceReadNotice.Archive);
-      });
+      }, cancellationToken);
 
       if (source.CanRemember)
       {

@@ -26,5 +26,19 @@ public interface ISourceOpener
 
   Stream OpenRead(string path, string relativePath);
 
-  void ReadEach(string path, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting = null);
+  void ReadEach<T>(string path, Func<SourceFile, Stream, T> read, Action<SourceFile, T> collect, Action<SourceFile, SourceReadNotice>? starting = null, CancellationToken cancellationToken = default);
+
+  void ReadEach(string path, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting = null)
+  {
+    object gate = new();
+    ReadEach<int>(path, (file, stream) =>
+    {
+      lock (gate)
+      {
+        consume(file, stream);
+      }
+
+      return 0;
+    }, static (_, _) => { }, starting);
+  }
 }

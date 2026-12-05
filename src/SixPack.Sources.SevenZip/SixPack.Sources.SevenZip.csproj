@@ -4,19 +4,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\SixPack.Core\SixPack.Core.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
-    <PackageReference Include="SevenZipExtractor" Version="1.0.19" />
   </ItemGroup>
-
-  <Target Name="RemoveBundledSevenZipBinaries" BeforeTargets="AssignTargetPaths;GetCopyToOutputDirectoryItems;_CopyOutOfDateSourceItemsToOutputDirectory">
-    <ItemGroup>
-      <None Remove="@(None)" Condition="$([System.String]::Copy('%(Identity)').IndexOf('sevenzipextractor', System.StringComparison.OrdinalIgnoreCase)) &gt;= 0" />
-      <Content Remove="@(Content)" Condition="$([System.String]::Copy('%(Identity)').IndexOf('sevenzipextractor', System.StringComparison.OrdinalIgnoreCase)) &gt;= 0" />
-    </ItemGroup>
-  </Target>
-
 </Project>
