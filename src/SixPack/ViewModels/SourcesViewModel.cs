@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SixPack.Core.Matching;
 using SixPack.Core.Settings;
 using SixPack.Core.Sources;
 using SixPack.Services;
@@ -18,12 +19,14 @@ public partial class SourcesViewModel : ViewModelBase
   private readonly ISettingsStore _settings;
   private readonly ISourceOpener _opener;
   private readonly IDialogService _dialogs;
+  private readonly IMatchService _match;
 
-  public SourcesViewModel(ISettingsStore settings, ISourceOpener opener, IDialogService dialogs)
+  public SourcesViewModel(ISettingsStore settings, ISourceOpener opener, IDialogService dialogs, IMatchService match)
   {
     _settings = settings;
     _opener = opener;
     _dialogs = dialogs;
+    _match = match;
     foreach (string path in settings.Sources)
     {
       Items.Add(CreateItem(path));
@@ -84,6 +87,7 @@ public partial class SourcesViewModel : ViewModelBase
     Items.Remove(item);
     Save();
     OnPropertyChanged(nameof(HasSources));
+    _match.ClearRemembered();
   }
 
   private SourceItemViewModel CreateItem(string path)

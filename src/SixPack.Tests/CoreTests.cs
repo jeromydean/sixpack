@@ -141,6 +141,57 @@ public class CoreTests
   }
 
   [Fact]
+  public void Match_reuses_a_parsed_source_until_one_is_removed()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-remember-" + Guid.NewGuid().ToString("n"));
+    string first = Path.Combine(root, "one");
+    string second = Path.Combine(root, "two");
+    Directory.CreateDirectory(first);
+    Directory.CreateDirectory(second);
+    try
+    {
+      File.WriteAllText(Path.Combine(first, "a.txt"), "abc");
+      File.WriteAllText(Path.Combine(second, "b.txt"), "zzz");
+      Sha256FileHasher hasher = new();
+      string hashA = hasher.Hash(new MemoryStream("abc"u8.ToArray()));
+      string hashB = hasher.Hash(new MemoryStream("zzz"u8.ToArray()));
+      MemoryInventory inventory = new(
+      [
+        new InventoryEntry("a.txt", hashA, 3, true),
+        new InventoryEntry("b.txt", hashB, 3, true),
+      ]);
+      CountingOpener opener = new(new SevenZipSourceOpener());
+      MatchService match = new(opener, hasher, inventory);
+      int cleared = 0;
+      match.RememberedCleared += (_, _) => cleared++;
+
+      MatchResult firstPass = match.Match([first]);
+      Assert.Equal(1, firstPass.FoundRequiredCount);
+      Assert.Equal(1, opener.Reads);
+
+      MatchResult repeated = match.Match([first]);
+      Assert.Equal(1, repeated.FoundRequiredCount);
+      Assert.Equal(1, opener.Reads);
+
+      MatchResult added = match.Match([first, second]);
+      Assert.Equal(2, added.FoundRequiredCount);
+      Assert.Equal(2, opener.Reads);
+      Assert.Equal(0, cleared);
+
+      match.ClearRemembered();
+      Assert.Equal(1, cleared);
+      MatchResult afterRemoval = match.Match([first]);
+      Assert.Equal(1, afterRemoval.FoundRequiredCount);
+      Assert.Contains(afterRemoval.Missing, entry => entry.RelativePath == "b.txt");
+      Assert.Equal(3, opener.Reads);
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
   public void Certificate_round_trip_writes_pfx_cer_and_password()
   {
     string root = Path.Combine(Path.GetTempPath(), "sixpack-cert-" + Guid.NewGuid().ToString("n"));
@@ -450,6 +501,39 @@ public class CoreTests
     }
 
     Assert.Empty(Directory.EnumerateFileSystemEntries(mine));
+  }
+
+  private sealed class CountingOpener : ISourceOpener
+  {
+    private readonly ISourceOpener _inner;
+
+    public CountingOpener(ISourceOpener inner)
+    {
+      _inner = inner;
+    }
+
+    public int Reads { get; private set; }
+
+    public SourceDescription Describe(string path)
+    {
+      return _inner.Describe(path);
+    }
+
+    public IReadOnlyList<SourceFile> List(string path)
+    {
+      return _inner.List(path);
+    }
+
+    public Stream OpenRead(string path, string relativePath)
+    {
+      return _inner.OpenRead(path, relativePath);
+    }
+
+    public void ReadEach(string path, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting = null)
+    {
+      Reads++;
+      _inner.ReadEach(path, consume, starting);
+    }
   }
 
   private sealed class UnusedOpener : ISourceOpener

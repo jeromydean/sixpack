@@ -24,6 +24,7 @@ public partial class MatchViewModel : ViewModelBase
     _dialogs = dialogs;
     Packages = MissingFileGuide.Packages.Select(note => new PackageNoteViewModel(note, SelectPackage)).ToArray();
     SelectPackage(Packages[0]);
+    _match.RememberedCleared += OnRememberedCleared;
     if (inventory.IsPublished)
     {
       RequiredCount = inventory.Entries.Count(entry => entry.Required);
@@ -83,6 +84,10 @@ public partial class MatchViewModel : ViewModelBase
 
   private CancellationTokenSource? _scan;
 
+  private bool _showingResult;
+
+  private int _resetGeneration;
+
   [RelayCommand]
   private void AddSource()
   {
@@ -101,6 +106,7 @@ public partial class MatchViewModel : ViewModelBase
     _scan?.Dispose();
     _scan = new CancellationTokenSource();
     CancellationToken cancellationToken = _scan.Token;
+    int generation = _resetGeneration;
     IsBusy = true;
     ShowLists = false;
     ExportStatus = "";
@@ -113,10 +119,20 @@ public partial class MatchViewModel : ViewModelBase
       IReadOnlyList<string> sources = _settings.Sources.ToArray();
       Progress<MatchProgress> progress = new(OnProgress);
       MatchResult result = await Task.Run(() => _match.Match(sources, progress, cancellationToken), cancellationToken);
+      if (generation != _resetGeneration)
+      {
+        return;
+      }
+
       Apply(result);
     }
     catch (OperationCanceledException)
     {
+      if (generation != _resetGeneration)
+      {
+        return;
+      }
+
       Message = "Check canceled.";
       ShowLists = false;
     }
@@ -213,8 +229,37 @@ public partial class MatchViewModel : ViewModelBase
     SelectedPackage = package;
   }
 
+  private void OnRememberedCleared(object? sender, EventArgs e)
+  {
+    bool busy = IsBusy;
+    _resetGeneration++;
+    _scan?.Cancel();
+    if (!_showingResult && !busy)
+    {
+      return;
+    }
+
+    _showingResult = false;
+    FoundRequired = 0;
+    if (RequiredCount > 0)
+    {
+      RingText = $"0/{RequiredCount}";
+    }
+
+    ShowLists = false;
+    _missingEntries = [];
+    Missing = [];
+    OnPropertyChanged(nameof(HasMissing));
+    Unexpected = [];
+    ExportStatus = "";
+    ScanDetail = "";
+    CurrentFile = "";
+    Message = "A source was removed, so this check was cleared. Check again.";
+  }
+
   private void Apply(MatchResult result)
   {
+    _showingResult = result.InventoryPublished && result.SourceCount > 0;
     FoundRequired = result.FoundRequiredCount;
     RequiredCount = result.RequiredCount;
     RingText = result.InventoryPublished ? $"{result.FoundRequiredCount}/{result.RequiredCount}" : "No catalog";

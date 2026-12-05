@@ -30,5 +30,9 @@ public sealed record MatchProgress(string Detail, int Completed, int Total, int 
 
 public interface IMatchService
 {
+  event EventHandler? RememberedCleared;
+
   MatchResult Match(IReadOnlyList<string> sourcePaths, IProgress<MatchProgress>? progress = null, CancellationToken cancellationToken = default);
+
+  void ClearRemembered();
 }

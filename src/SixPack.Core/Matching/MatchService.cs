@@ -11,12 +11,28 @@ public sealed class MatchService : IMatchService
   private readonly ISourceOpener _sources;
   private readonly IFileHasher _hasher;
   private readonly IInventory _inventory;
+  private readonly Dictionary<string, SourceMemory> _memory = new(StringComparer.OrdinalIgnoreCase);
+  private readonly object _memoryGate = new();
+  private int _memoryGeneration;
 
   public MatchService(ISourceOpener sources, IFileHasher hasher, IInventory inventory)
   {
     _sources = sources;
     _hasher = hasher;
     _inventory = inventory;
+  }
+
+  public event EventHandler? RememberedCleared;
+
+  public void ClearRemembered()
+  {
+    lock (_memoryGate)
+    {
+      _memory.Clear();
+      _memoryGeneration++;
+    }
+
+    RememberedCleared?.Invoke(this, EventArgs.Empty);
   }
 
   public MatchResult Match(IReadOnlyList<string> sourcePaths, IProgress<MatchProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -38,29 +54,50 @@ public sealed class MatchService : IMatchService
       queue.Enqueue(entry);
     }
 
+    DropRemovedSources(sourcePaths);
     List<InventoryEntry> found = [];
     List<string> unexpected = [];
     int completed = 0;
     int foundRequired = 0;
     long lastReport = 0;
     object gate = new();
-    if (sourcePaths.Count <= 1)
+    List<PendingSource> pending = [];
+    foreach (string sourcePath in sourcePaths)
     {
-      foreach (string sourcePath in sourcePaths)
+      cancellationToken.ThrowIfCancellationRequested();
+      string key = Key(sourcePath);
+      if (!TryStamp(sourcePath, out SourceStamp stamp))
       {
-        ReadSource(sourcePath);
+        pending.Add(new PendingSource(sourcePath, key, default, false));
+        continue;
+      }
+
+      if (TryRecall(key, stamp, out IReadOnlyList<ObservedFile> remembered))
+      {
+        Replay(sourcePath, remembered);
+        continue;
+      }
+
+      pending.Add(new PendingSource(sourcePath, key, stamp, true));
+    }
+
+    if (pending.Count <= 1)
+    {
+      foreach (PendingSource source in pending)
+      {
+        ReadSource(source);
       }
     }
     else
     {
       ParallelOptions options = new()
       {
-        MaxDegreeOfParallelism = Math.Min(sourcePaths.Count, Math.Min(MaxSourceWorkers, Environment.ProcessorCount)),
+        MaxDegreeOfParallelism = Math.Min(pending.Count, Math.Min(MaxSourceWorkers, Environment.ProcessorCount)),
         CancellationToken = cancellationToken,
       };
       try
       {
-        Parallel.ForEach(sourcePaths, options, ReadSource);
+        Parallel.ForEach(pending, options, ReadSource);
       }
       catch (AggregateException ex)
       {
@@ -94,34 +131,29 @@ public sealed class MatchService : IMatchService
       Missing: missingRequired,
       Unexpected: unexpected);
 
-    void ReadSource(string sourcePath)
+    void ReadSource(PendingSource source)
     {
       cancellationToken.ThrowIfCancellationRequested();
-      lock (gate)
+      int generation;
+      lock (_memoryGate)
       {
-        progress?.Report(new MatchProgress($"Opening {Path.GetFileName(sourcePath)}", completed, -1, foundRequired));
+        generation = _memoryGeneration;
       }
 
-      _sources.ReadEach(sourcePath, (file, stream) =>
+      List<ObservedFile> observed = [];
+      lock (gate)
+      {
+        progress?.Report(new MatchProgress($"Opening {Label(source.Path)}", completed, -1, foundRequired));
+      }
+
+      _sources.ReadEach(source.Path, (file, stream) =>
       {
         cancellationToken.ThrowIfCancellationRequested();
         string hash = _hasher.Hash(stream);
+        observed.Add(new ObservedFile(file.RelativePath, hash));
         lock (gate)
         {
-          if (remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue) && queue.Count > 0)
-          {
-            InventoryEntry match = queue.Dequeue();
-            found.Add(match);
-            if (match.Required)
-            {
-              foundRequired++;
-            }
-          }
-          else
-          {
-            unexpected.Add(file.RelativePath);
-          }
-
+          Note(file.RelativePath, hash);
           completed++;
           Report(file.RelativePath, force: false);
         }
@@ -130,6 +162,45 @@ public sealed class MatchService : IMatchService
         cancellationToken.ThrowIfCancellationRequested();
         Report(file.RelativePath, force: notice == SourceReadNotice.Archive);
       });
+
+      if (source.CanRemember)
+      {
+        Remember(source.Key, source.Stamp, observed, generation);
+      }
+    }
+
+    void Replay(string sourcePath, IReadOnlyList<ObservedFile> files)
+    {
+      foreach (ObservedFile file in files)
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+          Note(file.RelativePath, file.Sha256);
+        }
+      }
+
+      lock (gate)
+      {
+        progress?.Report(new MatchProgress($"Already checked {Label(sourcePath)}", completed, -1, foundRequired));
+      }
+    }
+
+    void Note(string relativePath, string hash)
+    {
+      if (remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue) && queue.Count > 0)
+      {
+        InventoryEntry match = queue.Dequeue();
+        found.Add(match);
+        if (match.Required)
+        {
+          foundRequired++;
+        }
+      }
+      else
+      {
+        unexpected.Add(relativePath);
+      }
     }
 
     void Report(string detail, bool force)
@@ -161,4 +232,126 @@ public sealed class MatchService : IMatchService
       return inner.Count > 0 ? inner[0] : ex;
     }
   }
+
+  private void DropRemovedSources(IReadOnlyList<string> sourcePaths)
+  {
+    HashSet<string> requested = new(StringComparer.OrdinalIgnoreCase);
+    foreach (string sourcePath in sourcePaths)
+    {
+      requested.Add(Key(sourcePath));
+    }
+
+    lock (_memoryGate)
+    {
+      bool removed = false;
+      foreach (string key in _memory.Keys)
+      {
+        if (!requested.Contains(key))
+        {
+          removed = true;
+          break;
+        }
+      }
+
+      if (removed)
+      {
+        _memory.Clear();
+        _memoryGeneration++;
+      }
+    }
+  }
+
+  private bool TryRecall(string key, SourceStamp stamp, out IReadOnlyList<ObservedFile> files)
+  {
+    lock (_memoryGate)
+    {
+      if (_memory.TryGetValue(key, out SourceMemory? memory) && memory.Stamp == stamp)
+      {
+        files = memory.Files;
+        return true;
+      }
+    }
+
+    files = [];
+    return false;
+  }
+
+  private void Remember(string key, SourceStamp stamp, List<ObservedFile> files, int generation)
+  {
+    lock (_memoryGate)
+    {
+      if (generation != _memoryGeneration)
+      {
+        return;
+      }
+
+      _memory[key] = new SourceMemory(stamp, files);
+    }
+  }
+
+  private static bool TryStamp(string path, out SourceStamp stamp)
+  {
+    if (Directory.Exists(path))
+    {
+      long mix = 0;
+      int count = 0;
+      EnumerationOptions options = new()
+      {
+        RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+      };
+      foreach (string full in Directory.EnumerateFiles(path, "*", options))
+      {
+        FileInfo info = new(full);
+        count++;
+        mix = Mix(mix, Path.GetRelativePath(path, full), info.Length, info.LastWriteTimeUtc.Ticks);
+      }
+
+      stamp = new SourceStamp(mix, count);
+      return true;
+    }
+
+    if (!File.Exists(path))
+    {
+      stamp = default;
+      return false;
+    }
+
+    FileInfo file = new(path);
+    stamp = new SourceStamp(Mix(0, file.Name, file.Length, file.LastWriteTimeUtc.Ticks), 1);
+    return true;
+  }
+
+  private static long Mix(long mix, string name, long length, long ticks)
+  {
+    long value = length ^ ticks;
+    foreach (char character in name)
+    {
+      value = unchecked((value * 131) + character);
+    }
+
+    return unchecked((mix * 397) ^ value);
+  }
+
+  private static string Key(string path)
+  {
+    string full = Path.GetFullPath(path);
+    return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+  }
+
+  private static string Label(string path)
+  {
+    string trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+    string name = Path.GetFileName(trimmed);
+    return name.Length == 0 ? path : name;
+  }
+
+  private sealed record SourceMemory(SourceStamp Stamp, IReadOnlyList<ObservedFile> Files);
+
+  private readonly record struct ObservedFile(string RelativePath, string Sha256);
+
+  private readonly record struct SourceStamp(long Mix, int Count);
+
+  private readonly record struct PendingSource(string Path, string Key, SourceStamp Stamp, bool CanRemember);
 }
