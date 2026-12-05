@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using SevenZipExtractor;
 using SixPack.Core.Sources;
 
@@ -5,6 +7,10 @@ namespace SixPack.Sources.SevenZip;
 
 public sealed class SevenZipSourceOpener : ISourceOpener
 {
+  public const long DefaultInlineLimitBytes = 32L * 1024 * 1024;
+  private const int MaxArchiveDepth = 8;
+  private const int MaxLeafFiles = 100_000;
+
   private static readonly Dictionary<string, string> Formats = new(StringComparer.OrdinalIgnoreCase)
   {
     [".zip"] = "Zip",
@@ -18,7 +24,20 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     [".bz2"] = "BZip2",
     [".xz"] = "XZ",
     [".wim"] = "WIM",
+    [".img"] = "Disc image",
   };
+
+  private readonly long _inlineLimitBytes;
+
+  public SevenZipSourceOpener()
+    : this(DefaultInlineLimitBytes)
+  {
+  }
+
+  public SevenZipSourceOpener(long inlineLimitBytes)
+  {
+    _inlineLimitBytes = inlineLimitBytes;
+  }
 
   public SourceDescription Describe(string path)
   {
@@ -92,8 +111,7 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     }
 
     string normalized = NormalizeRelative(relativePath);
-    string tempDirectory = Path.Combine(Path.GetTempPath(), "SixPack", Guid.NewGuid().ToString("n"));
-    Directory.CreateDirectory(tempDirectory);
+    string tempDirectory = ScratchSpace.Create();
     string tempFile = Path.Combine(tempDirectory, "entry.bin");
     try
     {
@@ -119,18 +137,14 @@ public sealed class SevenZipSourceOpener : ISourceOpener
           throw new InvalidOperationException("This archive is encrypted. SixPack cannot read it.");
         }
 
-        match.Extract(tempFile);
+        ExtractToFile(match, tempFile);
       }
 
       return new TempFileStream(tempFile, tempDirectory);
     }
     catch (Exception ex)
     {
-      if (Directory.Exists(tempDirectory))
-      {
-        Directory.Delete(tempDirectory, recursive: true);
-      }
-
+      ScratchSpace.Delete(tempDirectory);
       if (ex is SevenZipException)
       {
         throw new InvalidOperationException(ex.Message, ex);
@@ -140,9 +154,255 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     }
   }
 
+  public void ReadEach(string path, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting = null)
+  {
+    ScratchSpace.SweepInactive();
+    try
+    {
+      int leaves = 0;
+      ReadPath(path, "", 0, ref leaves, consume, starting);
+    }
+    finally
+    {
+      ScratchSpace.SweepInactive();
+    }
+  }
+
+  private void ReadPath(string path, string prefix, int depth, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
+  {
+    SourceDescription description = Describe(path);
+    if (description.Kind == SourceKind.Directory)
+    {
+      ReadDirectory(path, prefix, depth, ref leaves, consume, starting);
+      return;
+    }
+
+    if (description.Kind == SourceKind.Missing)
+    {
+      throw new InvalidOperationException($"Source was not found: {path}");
+    }
+
+    if (description.Kind == SourceKind.Archive)
+    {
+      if (!TryExpand(path, prefix, depth, ref leaves, consume, starting))
+      {
+        throw new InvalidOperationException($"Could not open {Path.GetFileName(path)}.");
+      }
+
+      return;
+    }
+
+    string relative = prefix.Length == 0 ? Path.GetFileName(path) : prefix;
+    FileInfo info = new(path);
+    ReadLeafFromPath(path, new SourceFile(relative, info.Length), ref leaves, consume, starting);
+  }
+
+  private void ReadDirectory(string path, string prefix, int depth, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
+  {
+    EnumerationOptions options = new()
+    {
+      RecurseSubdirectories = true,
+      IgnoreInaccessible = true,
+      AttributesToSkip = FileAttributes.ReparsePoint,
+    };
+    string root = Path.GetFullPath(path);
+    foreach (string full in Directory.EnumerateFiles(root, "*", options))
+    {
+      string relative = Path.GetRelativePath(root, full).Replace('\\', '/');
+      if (prefix.Length > 0)
+      {
+        relative = prefix + "/" + relative;
+      }
+
+      FileInfo info = new(full);
+      DispatchFile(full, new SourceFile(relative, info.Length), depth, ref leaves, consume, starting);
+    }
+  }
+
+  private void DispatchFile(string fullPath, SourceFile file, int depth, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
+  {
+    if (depth < MaxArchiveDepth && IsArchive(file.RelativePath))
+    {
+      starting?.Invoke(file, SourceReadNotice.Archive);
+      if (TryExpand(fullPath, file.RelativePath, depth, ref leaves, consume, starting))
+      {
+        return;
+      }
+    }
+
+    ReadLeafFromPath(fullPath, file, ref leaves, consume, starting);
+  }
+
+  private bool TryExpand(string archivePath, string prefix, int depth, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
+  {
+    string library = SevenZipLibrary.Locate();
+    ArchiveFile archive;
+    try
+    {
+      archive = new ArchiveFile(archivePath, library);
+    }
+    catch (SevenZipException ex)
+    {
+      if (prefix.Length == 0)
+      {
+        throw new InvalidOperationException(ex.Message, ex);
+      }
+
+      return false;
+    }
+
+    using (archive)
+    {
+      int before = leaves;
+      try
+      {
+        ReadEntries(archive, prefix, depth, ref leaves, consume, starting);
+      }
+      catch (SevenZipException) when (prefix.Length > 0 && leaves == before)
+      {
+        return false;
+      }
+      catch (SevenZipException ex)
+      {
+        throw new InvalidOperationException(ex.Message, ex);
+      }
+    }
+
+    return true;
+  }
+
+  private void ReadEntries(ArchiveFile archive, string prefix, int depth, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
+  {
+    foreach (Entry entry in archive.Entries)
+    {
+      if (entry.IsFolder)
+      {
+        continue;
+      }
+
+      if (entry.IsEncrypted)
+      {
+        throw new InvalidOperationException("This archive is encrypted. SixPack cannot read it.");
+      }
+
+      string name = NormalizeRelative(entry.FileName);
+      string relative = prefix.Length == 0 ? name : prefix + "/" + name;
+      SourceFile file = new(relative, ToLong(entry.Size));
+      if (depth + 1 < MaxArchiveDepth && IsArchive(relative))
+      {
+        starting?.Invoke(file, SourceReadNotice.Archive);
+        string directory = ScratchSpace.Create();
+        try
+        {
+          string extracted = Path.Combine(directory, "nested.bin");
+          ExtractToFile(entry, extracted);
+          if (!TryExpand(extracted, relative, depth + 1, ref leaves, consume, starting))
+          {
+            ReadLeafFromPath(extracted, file, ref leaves, consume, starting);
+          }
+        }
+        finally
+        {
+          ScratchSpace.Delete(directory);
+        }
+
+        continue;
+      }
+
+      ReadLeafEntry(entry, file, ref leaves, consume, starting);
+    }
+  }
+
+  private void ReadLeafEntry(Entry entry, SourceFile file, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
+  {
+    CountLeaf(ref leaves);
+    starting?.Invoke(file, SourceReadNotice.File);
+    if (ToLong(entry.Size) <= _inlineLimitBytes)
+    {
+      using (MemoryStream memory = new())
+      {
+        ExtractToStream(entry, memory);
+        memory.Position = 0;
+        consume(file, memory);
+      }
+
+      return;
+    }
+
+    string directory = ScratchSpace.Create();
+    try
+    {
+      string extracted = Path.Combine(directory, "entry.bin");
+      ExtractToFile(entry, extracted);
+      using (FileStream stream = File.OpenRead(extracted))
+      {
+        consume(file, stream);
+      }
+    }
+    finally
+    {
+      ScratchSpace.Delete(directory);
+    }
+  }
+
+  private static void ReadLeafFromPath(string fullPath, SourceFile file, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
+  {
+    CountLeaf(ref leaves);
+    starting?.Invoke(file, SourceReadNotice.File);
+    using (FileStream stream = File.OpenRead(fullPath))
+    {
+      consume(file, stream);
+    }
+  }
+
+  private static void CountLeaf(ref int leaves)
+  {
+    leaves++;
+    if (leaves > MaxLeafFiles)
+    {
+      throw new InvalidOperationException($"This source expanded into more than {MaxLeafFiles:N0} files, so SixPack stopped.");
+    }
+  }
+
+  private static bool IsArchive(string path)
+  {
+    return Formats.ContainsKey(Path.GetExtension(path));
+  }
+
+  private static void ExtractToStream(Entry entry, Stream stream)
+  {
+    try
+    {
+      entry.Extract(stream);
+    }
+    catch (SevenZipException ex)
+    {
+      throw new InvalidOperationException(ex.Message, ex);
+    }
+  }
+
+  private static void ExtractToFile(Entry entry, string file)
+  {
+    try
+    {
+      entry.Extract(file);
+    }
+    catch (SevenZipException ex)
+    {
+      throw new InvalidOperationException(ex.Message, ex);
+    }
+  }
+
   private static ArchiveFile OpenArchive(string path)
   {
-    return new ArchiveFile(path, SevenZipLibrary.Locate());
+    try
+    {
+      return new ArchiveFile(path, SevenZipLibrary.Locate());
+    }
+    catch (SevenZipException ex)
+    {
+      throw new InvalidOperationException(ex.Message, ex);
+    }
   }
 
   private static List<SourceFile> ListDirectory(string path)
@@ -215,29 +475,142 @@ internal static class SevenZipLibrary
   }
 }
 
-internal sealed class TempFileStream : FileStream
+internal static class ScratchSpace
 {
-  private readonly string _directory;
+  private static readonly object Gate = new();
+  private static readonly HashSet<string> Active = new(StringComparer.OrdinalIgnoreCase);
 
-  public TempFileStream(string file, string directory)
-    : base(file, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.DeleteOnClose)
+  private static string Root => Path.Combine(Path.GetTempPath(), "SixPack");
+
+  private static string Mine => Path.Combine(Root, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+
+  public static string Create()
   {
-    _directory = directory;
+    string directory = Path.Combine(Mine, Guid.NewGuid().ToString("n"));
+    lock (Gate)
+    {
+      Active.Add(directory);
+      Directory.CreateDirectory(directory);
+    }
+
+    return directory;
   }
 
-  protected override void Dispose(bool disposing)
+  public static void Delete(string directory)
   {
-    base.Dispose(disposing);
-    if (!disposing)
+    lock (Gate)
+    {
+      Active.Remove(directory);
+      TryDelete(directory);
+    }
+  }
+
+  public static void SweepInactive()
+  {
+    lock (Gate)
+    {
+      SweepOtherProcesses();
+      if (!Directory.Exists(Mine))
+      {
+        return;
+      }
+
+      string[] children;
+      try
+      {
+        children = Directory.GetDirectories(Mine);
+      }
+      catch (IOException)
+      {
+        return;
+      }
+      catch (UnauthorizedAccessException)
+      {
+        return;
+      }
+
+      foreach (string child in children)
+      {
+        if (!Active.Contains(child))
+        {
+          TryDelete(child);
+        }
+      }
+    }
+  }
+
+  private static void SweepOtherProcesses()
+  {
+    if (!Directory.Exists(Root))
     {
       return;
     }
 
+    string[] children;
     try
     {
-      if (Directory.Exists(_directory))
+      children = Directory.GetDirectories(Root);
+    }
+    catch (IOException)
+    {
+      return;
+    }
+    catch (UnauthorizedAccessException)
+    {
+      return;
+    }
+
+    foreach (string child in children)
+    {
+      string name = Path.GetFileName(child);
+      if (!int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out int processId))
       {
-        Directory.Delete(_directory, recursive: true);
+        TryDelete(child);
+        continue;
+      }
+
+      if (processId == Environment.ProcessId)
+      {
+        continue;
+      }
+
+      if (!IsProcessRunning(processId))
+      {
+        TryDelete(child);
+      }
+    }
+  }
+
+  private static bool IsProcessRunning(int processId)
+  {
+    try
+    {
+      using (Process process = Process.GetProcessById(processId))
+      {
+        return !process.HasExited;
+      }
+    }
+    catch (ArgumentException)
+    {
+      return false;
+    }
+    catch (InvalidOperationException)
+    {
+      return false;
+    }
+    catch (System.ComponentModel.Win32Exception)
+    {
+      return true;
+    }
+  }
+
+  private static void TryDelete(string directory)
+  {
+    try
+    {
+      if (Directory.Exists(directory))
+      {
+        Directory.Delete(directory, recursive: true);
       }
     }
     catch (IOException)
@@ -245,6 +618,26 @@ internal sealed class TempFileStream : FileStream
     }
     catch (UnauthorizedAccessException)
     {
+    }
+  }
+}
+
+internal sealed class TempFileStream : FileStream
+{
+  private readonly string _directory;
+
+  public TempFileStream(string file, string directory)
+    : base(file, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.None)
+  {
+    _directory = directory;
+  }
+
+  protected override void Dispose(bool disposing)
+  {
+    base.Dispose(disposing);
+    if (disposing)
+    {
+      ScratchSpace.Delete(_directory);
     }
   }
 }

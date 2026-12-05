@@ -26,7 +26,9 @@ public sealed record MatchResult(
   }
 }
 
+public sealed record MatchProgress(string Detail, int Completed, int Total, int FoundRequired);
+
 public interface IMatchService
 {
-  MatchResult Match(IReadOnlyList<string> sourcePaths);
+  MatchResult Match(IReadOnlyList<string> sourcePaths, IProgress<MatchProgress>? progress = null, CancellationToken cancellationToken = default);
 }

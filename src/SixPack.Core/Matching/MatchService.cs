@@ -17,7 +17,7 @@ public sealed class MatchService : IMatchService
     _inventory = inventory;
   }
 
-  public MatchResult Match(IReadOnlyList<string> sourcePaths)
+  public MatchResult Match(IReadOnlyList<string> sourcePaths, IProgress<MatchProgress>? progress = null, CancellationToken cancellationToken = default)
   {
     if (!_inventory.IsPublished || _inventory.Entries.Count == 0)
     {
@@ -38,23 +38,38 @@ public sealed class MatchService : IMatchService
 
     List<InventoryEntry> found = [];
     List<string> unexpected = [];
+    int completed = 0;
+    int foundRequired = 0;
+    long lastReport = 0;
     foreach (string sourcePath in sourcePaths)
     {
-      foreach (SourceFile file in _sources.List(sourcePath))
+      cancellationToken.ThrowIfCancellationRequested();
+      progress?.Report(new MatchProgress($"Opening {Path.GetFileName(sourcePath)}", completed, -1, foundRequired));
+      _sources.ReadEach(sourcePath, (file, stream) =>
       {
-        using (Stream stream = _sources.OpenRead(sourcePath, file.RelativePath))
+        cancellationToken.ThrowIfCancellationRequested();
+        string hash = _hasher.Hash(stream);
+        if (remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue) && queue.Count > 0)
         {
-          string hash = _hasher.Hash(stream);
-          if (remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue) && queue.Count > 0)
+          InventoryEntry match = queue.Dequeue();
+          found.Add(match);
+          if (match.Required)
           {
-            found.Add(queue.Dequeue());
-          }
-          else
-          {
-            unexpected.Add(file.RelativePath);
+            foundRequired++;
           }
         }
-      }
+        else
+        {
+          unexpected.Add(file.RelativePath);
+        }
+
+        completed++;
+        Report(file.RelativePath, force: false);
+      }, (file, notice) =>
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(file.RelativePath, force: notice == SourceReadNotice.Archive);
+      });
     }
 
     List<InventoryEntry> missing = [];
@@ -82,5 +97,17 @@ public sealed class MatchService : IMatchService
       Found: found,
       Missing: missingRequired,
       Unexpected: unexpected);
+
+    void Report(string detail, bool force)
+    {
+      long now = Environment.TickCount64;
+      if (!force && now - lastReport < 200)
+      {
+        return;
+      }
+
+      lastReport = now;
+      progress?.Report(new MatchProgress(detail, completed, 0, foundRequired));
+    }
   }
 }

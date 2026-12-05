@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SixPack.Core.Inventory;
@@ -46,9 +45,25 @@ public partial class MatchViewModel : ViewModelBase
   [ObservableProperty]
   private bool _showLists;
 
-  public ObservableCollection<string> Missing { get; } = [];
+  [ObservableProperty]
+  private bool _scanIndeterminate;
 
-  public ObservableCollection<string> Unexpected { get; } = [];
+  [ObservableProperty]
+  private double _scanProgress;
+
+  [ObservableProperty]
+  private string _scanDetail = "";
+
+  [ObservableProperty]
+  private string _currentFile = "";
+
+  [ObservableProperty]
+  private IReadOnlyList<string> _missing = [];
+
+  [ObservableProperty]
+  private IReadOnlyList<string> _unexpected = [];
+
+  private CancellationTokenSource? _scan;
 
   [RelayCommand]
   private void AddSource()
@@ -56,15 +71,35 @@ public partial class MatchViewModel : ViewModelBase
     _navigator.GoTo(WizardStep.Sources);
   }
 
+  [RelayCommand]
+  private void Cancel()
+  {
+    _scan?.Cancel();
+  }
+
   [RelayCommand(CanExecute = nameof(CanCheck))]
   private async Task CheckAsync()
   {
+    _scan?.Dispose();
+    _scan = new CancellationTokenSource();
+    CancellationToken cancellationToken = _scan.Token;
     IsBusy = true;
+    ShowLists = false;
+    ScanIndeterminate = true;
+    ScanProgress = 0;
+    ScanDetail = "Opening source…";
+    CurrentFile = "";
     try
     {
       IReadOnlyList<string> sources = _settings.Sources.ToArray();
-      MatchResult result = await Task.Run(() => _match.Match(sources));
+      Progress<MatchProgress> progress = new(OnProgress);
+      MatchResult result = await Task.Run(() => _match.Match(sources, progress, cancellationToken), cancellationToken);
       Apply(result);
+    }
+    catch (OperationCanceledException)
+    {
+      Message = "Check canceled.";
+      ShowLists = false;
     }
     catch (InvalidOperationException ex)
     {
@@ -84,7 +119,34 @@ public partial class MatchViewModel : ViewModelBase
     finally
     {
       IsBusy = false;
+      ScanIndeterminate = false;
+      CurrentFile = "";
     }
+  }
+
+  private void OnProgress(MatchProgress update)
+  {
+    FoundRequired = update.FoundRequired;
+    if (RequiredCount > 0)
+    {
+      RingText = $"{update.FoundRequired}/{RequiredCount}";
+    }
+
+    if (update.Total < 0)
+    {
+      ScanIndeterminate = true;
+      ScanProgress = 0;
+      ScanDetail = update.Detail;
+      CurrentFile = "";
+      return;
+    }
+
+    ScanIndeterminate = update.Total == 0;
+    ScanProgress = update.Total == 0 ? 0 : 100d * update.Completed / update.Total;
+    ScanDetail = update.Total == 0
+      ? $"Checking {update.Completed:N0}"
+      : $"Checking {update.Completed:N0} of {update.Total:N0}";
+    CurrentFile = update.Detail;
   }
 
   private bool CanCheck()
@@ -112,16 +174,13 @@ public partial class MatchViewModel : ViewModelBase
       Message = result.Message;
       ShowLists = true;
     }
-    Missing.Clear();
+    List<string> missing = new(result.Missing.Count);
     foreach (InventoryEntry entry in result.Missing)
     {
-      Missing.Add(entry.RelativePath);
+      missing.Add(entry.RelativePath);
     }
 
-    Unexpected.Clear();
-    foreach (string path in result.Unexpected)
-    {
-      Unexpected.Add(path);
-    }
+    Missing = missing;
+    Unexpected = result.Unexpected.ToArray();
   }
 }

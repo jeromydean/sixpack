@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using SixPack.Core.Certificates;
@@ -141,11 +142,170 @@ public class CoreTests
       {
         Assert.Equal("abc", reader.ReadToEnd());
       }
+
+      int seen = 0;
+      opener.ReadEach(zipPath, (file, stream) =>
+      {
+        seen++;
+        using (StreamReader reader = new(stream))
+        {
+          Assert.Equal("HELLO.TXT", file.RelativePath);
+          Assert.Equal("abc", reader.ReadToEnd());
+        }
+      });
+      Assert.Equal(1, seen);
     }
     finally
     {
       Directory.Delete(root, recursive: true);
     }
+  }
+
+  [Fact]
+  public void ReadEach_expands_a_zip_inside_a_zip_and_deletes_temp_files()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-nested-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    string zipPath = Path.Combine(root, "outer.zip");
+    try
+    {
+      using (MemoryStream inner = new())
+      {
+        using (System.IO.Compression.ZipArchive innerZip = new(inner, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+          System.IO.Compression.ZipArchiveEntry text = innerZip.CreateEntry("hello.txt");
+          using (Stream writer = text.Open())
+          {
+            writer.Write("abc"u8);
+          }
+        }
+
+        inner.Position = 0;
+        using (FileStream stream = File.Create(zipPath))
+        using (System.IO.Compression.ZipArchive outer = new(stream, System.IO.Compression.ZipArchiveMode.Create))
+        {
+          System.IO.Compression.ZipArchiveEntry nested = outer.CreateEntry("inner.zip");
+          using (Stream writer = nested.Open())
+          {
+            inner.CopyTo(writer);
+          }
+        }
+      }
+
+      SevenZipSourceOpener opener = new(inlineLimitBytes: 0);
+      int seen = 0;
+      opener.ReadEach(zipPath, (file, stream) =>
+      {
+        seen++;
+        Assert.Equal("inner.zip/hello.txt", file.RelativePath);
+        using (StreamReader reader = new(stream))
+        {
+          Assert.Equal("abc", reader.ReadToEnd());
+        }
+      });
+      Assert.Equal(1, seen);
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
+  public async Task Match_expands_a_cabinet_inside_a_folder()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-cab-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    try
+    {
+      string textPath = Path.Combine(root, "hello.txt");
+      string cabPath = Path.Combine(root, "hello.cab");
+      File.WriteAllText(textPath, "abc");
+      using (Process process = new())
+      {
+        process.StartInfo = new ProcessStartInfo
+        {
+          FileName = "makecab.exe",
+          Arguments = $"\"{textPath}\" \"{cabPath}\"",
+          WorkingDirectory = root,
+          UseShellExecute = false,
+          CreateNoWindow = true,
+          RedirectStandardOutput = true,
+          RedirectStandardError = true,
+        };
+        Assert.True(process.Start());
+        Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
+        Task<string> errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        string output = await outputTask;
+        string error = await errorTask;
+        Assert.True(process.ExitCode == 0, output + error);
+      }
+
+      File.Delete(textPath);
+      foreach (string extra in new[] { "setup.inf", "setup.rpt" })
+      {
+        string extraPath = Path.Combine(root, extra);
+        if (File.Exists(extraPath))
+        {
+          File.Delete(extraPath);
+        }
+      }
+
+      MemoryInventory inventory = new(
+      [
+        new InventoryEntry("hello.txt", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", 3, true),
+      ]);
+      MatchService match = new(new SevenZipSourceOpener(), new Sha256FileHasher(), inventory);
+      MatchResult result = match.Match([root]);
+      Assert.Equal(1, result.FoundRequiredCount);
+      Assert.DoesNotContain(result.Unexpected, path => path.Equals("hello.cab", StringComparison.OrdinalIgnoreCase));
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
+  public void ReadEach_hashes_a_file_that_only_looks_like_an_archive()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-fake-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    try
+    {
+      File.WriteAllText(Path.Combine(root, "notes.cab"), "abc");
+      SevenZipSourceOpener opener = new();
+      int seen = 0;
+      opener.ReadEach(root, (file, stream) =>
+      {
+        seen++;
+        Assert.Equal("notes.cab", file.RelativePath);
+        using (StreamReader reader = new(stream))
+        {
+          Assert.Equal("abc", reader.ReadToEnd());
+        }
+      });
+      Assert.Equal(1, seen);
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  private static void AssertScratchIsClear()
+  {
+    string mine = Path.Combine(Path.GetTempPath(), "SixPack", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    if (!Directory.Exists(mine))
+    {
+      return;
+    }
+
+    Assert.Empty(Directory.EnumerateFileSystemEntries(mine));
   }
 
   private sealed class UnusedOpener : ISourceOpener
@@ -163,6 +323,11 @@ public class CoreTests
     public Stream OpenRead(string path, string relativePath)
     {
       throw new InvalidOperationException("OpenRead should not run when the catalog is unpublished.");
+    }
+
+    public void ReadEach(string path, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting = null)
+    {
+      throw new InvalidOperationException("ReadEach should not run when the catalog is unpublished.");
     }
   }
 

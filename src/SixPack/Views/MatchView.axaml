@@ -21,9 +21,17 @@
           <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="16" LineHeight="24"/>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="Check files" Command="{Binding CheckCommand}" Classes="accent"/>
+            <Button Content="Cancel" Command="{Binding CancelCommand}" Classes="quiet" IsVisible="{Binding IsBusy}"/>
             <Button Content="Add another source" Command="{Binding AddSourceCommand}" Classes="quiet"/>
           </StackPanel>
-          <TextBlock Text="Checking…" IsVisible="{Binding IsBusy}" Foreground="{DynamicResource BrushMuted}"/>
+          <ProgressBar IsVisible="{Binding IsBusy}"
+                       IsIndeterminate="{Binding ScanIndeterminate}"
+                       Minimum="0"
+                       Maximum="100"
+                       Value="{Binding ScanProgress}"
+                       Height="8"/>
+          <TextBlock Text="{Binding ScanDetail}" IsVisible="{Binding IsBusy}" Foreground="{DynamicResource BrushMuted}"/>
+          <TextBlock Text="{Binding CurrentFile}" IsVisible="{Binding IsBusy}" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource BrushMuted}"/>
         </StackPanel>
       </Grid>
       <StackPanel Spacing="8" IsVisible="{Binding ShowLists}">
