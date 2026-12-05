@@ -28388,8 +28388,8 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Lib/MSJAVA.LIB",
-      "sha256": "e6307b1e0fd49ecc7fa401baccccaf49de773b82d5736653333cd1b8bbd887f3",
-      "size": 226694,
+      "sha256": "2f24b7fd452074343c052cf615e4ebc71b07d9bda8c16ab1d4447c672e82896b",
+      "size": 549908,
       "required": true
     },
     {
@@ -40052,8 +40052,8 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VIntDev98/bin/DTCRT.DLL",
-      "sha256": "b45a110e45b2c1d0710f1c0692c57f570aa119c93845284bc3054d5a09a782bf",
-      "size": 376304,
+      "sha256": "28434deaa925823f8e201ce23561f571bf0b0d79c745174d29c152e60ad00aae",
+      "size": 373640,
       "required": true
     },
     {
