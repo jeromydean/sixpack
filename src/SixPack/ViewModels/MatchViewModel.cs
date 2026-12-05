@@ -94,13 +94,24 @@ public partial class MatchViewModel : ViewModelBase
 
   private void Apply(MatchResult result)
   {
-    Message = result.SourceCount == 0
-      ? "Add a folder, archive, or disc image first. " + result.Message
-      : result.Message;
     FoundRequired = result.FoundRequiredCount;
     RequiredCount = result.RequiredCount;
     RingText = result.InventoryPublished ? $"{result.FoundRequiredCount}/{result.RequiredCount}" : "No catalog";
-    ShowLists = result.InventoryPublished;
+    if (!result.InventoryPublished)
+    {
+      Message = result.Message;
+      ShowLists = false;
+    }
+    else if (result.SourceCount == 0)
+    {
+      Message = $"The catalog lists {result.RequiredCount:N0} required files. Add a folder, archive, or disc image, then check.";
+      ShowLists = false;
+    }
+    else
+    {
+      Message = result.Message;
+      ShowLists = true;
+    }
     Missing.Clear();
     foreach (InventoryEntry entry in result.Missing)
     {

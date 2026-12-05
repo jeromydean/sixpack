@@ -27,10 +27,10 @@
         </StackPanel>
       </Grid>
       <StackPanel Spacing="8" IsVisible="{Binding ShowLists}">
-        <TextBlock Text="Still missing" FontWeight="SemiBold"/>
-        <ItemsControl ItemsSource="{Binding Missing}"/>
-        <TextBlock Text="Not in the inventory" FontWeight="SemiBold" Margin="0,8,0,0"/>
-        <ItemsControl ItemsSource="{Binding Unexpected}"/>
+        <TextBlock Text="{Binding Missing.Count, StringFormat='Still missing ({0:N0})'}" FontWeight="SemiBold"/>
+        <ListBox ItemsSource="{Binding Missing}" MaxHeight="240"/>
+        <TextBlock Text="{Binding Unexpected.Count, StringFormat='Not in the inventory ({0:N0})'}" FontWeight="SemiBold" Margin="0,8,0,0"/>
+        <ListBox ItemsSource="{Binding Unexpected}" MaxHeight="160"/>
       </StackPanel>
     </StackPanel>
   </ScrollViewer>
