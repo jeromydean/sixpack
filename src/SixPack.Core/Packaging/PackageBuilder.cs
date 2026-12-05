@@ -40,7 +40,7 @@ public sealed class PackageBuilder : IPackageBuilder
     _windows = windows;
   }
 
-  public PackageBuildResult Build(PackageBuildRequest request, IProgress<string>? progress = null)
+  public PackageBuildResult Build(PackageBuildRequest request, IProgress<PackageProgress>? progress = null)
   {
     if (!_inventory.IsPublished)
     {
@@ -62,23 +62,30 @@ public sealed class PackageBuilder : IPackageBuilder
 
     Directory.CreateDirectory(layout);
     LayoutWork work = new();
+    Report(progress, "Writing generated files.", headline: true);
     WriteGenerated(layout, work);
+    Report(progress, $"Wrote {work.Written:N0} generated files.", headline: true);
     CopySources(layout, request.SourcePaths, work, progress);
-    work.Written += CopyWindows(layout, work);
-    progress?.Report("Writing the manifest, registry, and tile images.");
-    PackageIcons.Result icons = WritePackageFiles(layout, request);
+    Report(progress, "Checking Windows files.", headline: true);
+    int windowsWritten = CopyWindows(layout, work);
+    work.Written += windowsWritten;
+    if (windowsWritten > 0)
+    {
+      Report(progress, $"Copied {windowsWritten:N0} Windows files.", headline: true);
+    }
+
+    Report(progress, "Writing the manifest and registry.", headline: true);
+    PackageIcons.Result icons = WritePackageFiles(layout, request, progress);
     List<InventoryEntry> missing = MissingRequired(work);
     List<string> manifestGaps = MissingManifestFiles(layout);
     string? package = null;
     bool signed = false;
     if (request.Pack && missing.Count == 0 && manifestGaps.Count == 0)
     {
-      progress?.Report("Packing the MSIX.");
-      package = Pack(output, layout);
+      package = Pack(output, layout, progress);
       if (!string.IsNullOrWhiteSpace(request.PfxPath))
       {
-        progress?.Report("Signing the MSIX.");
-        Sign(package, request.PfxPath, request.PfxPassword);
+        Sign(package, request.PfxPath, request.PfxPassword, progress);
         signed = true;
       }
     }
@@ -119,10 +126,12 @@ public sealed class PackageBuilder : IPackageBuilder
     work.PendingHashes = work.Pending.Count;
   }
 
-  private void CopySources(string layout, IReadOnlyList<string> sourcePaths, LayoutWork work, IProgress<string>? progress)
+  private void CopySources(string layout, IReadOnlyList<string> sourcePaths, LayoutWork work, IProgress<PackageProgress>? progress)
   {
     string tempRoot = Path.Combine(Path.GetTempPath(), "sixpack-layout-" + Guid.NewGuid().ToString("n"));
     Directory.CreateDirectory(tempRoot);
+    object reportGate = new();
+    long[] lastReport = [0];
     try
     {
       foreach (string source in sourcePaths)
@@ -138,11 +147,12 @@ public sealed class PackageBuilder : IPackageBuilder
           throw new InvalidOperationException($"Source was not found: {source}");
         }
 
-        progress?.Report($"Reading {source}");
+        Report(progress, $"Reading {source}", headline: true);
+        int laidOutAtStart = work.Written;
         _sources.ReadEach(
           source,
           (_, stream) => CopyToSpool(stream, tempRoot, work),
-          (_, spool) =>
+          (file, spool) =>
           {
             if (spool is null)
             {
@@ -152,12 +162,21 @@ public sealed class PackageBuilder : IPackageBuilder
             try
             {
               work.Written += Place(layout, spool.Hash, spool.Path, work);
+              NoteReading(progress, reportGate, lastReport, $"{file.RelativePath} — {work.Written:N0} laid out", force: false);
             }
             finally
             {
               TryDelete(spool.Path);
             }
+          },
+          (file, notice) =>
+          {
+            if (notice == SourceReadNotice.Archive)
+            {
+              NoteReading(progress, reportGate, lastReport, $"Opening {file.RelativePath}", force: true);
+            }
           });
+        Report(progress, $"Finished {source}. {work.Written - laidOutAtStart:N0} new files, {work.Written:N0} laid out.", headline: true);
       }
     }
     finally
@@ -232,7 +251,7 @@ public sealed class PackageBuilder : IPackageBuilder
     return written;
   }
 
-  private static PackageIcons.Result WritePackageFiles(string layout, PackageBuildRequest request)
+  private static PackageIcons.Result WritePackageFiles(string layout, PackageBuildRequest request, IProgress<PackageProgress>? progress)
   {
     string manifestPath = Path.Combine(layout, "AppxManifest.xml");
     using (Stream stream = PackageManifestTemplate.Open())
@@ -249,8 +268,10 @@ public sealed class PackageBuilder : IPackageBuilder
       LogoTiles.WriteAssets(Path.Combine(layout, "Assets"), logo, AssetNames(manifest));
     }
 
+    Report(progress, "Reading program icons.", headline: true);
     string psfDirectory = request.PsfDirectory ?? Path.Combine(AppContext.BaseDirectory, "psf");
     PackageIcons.Result icons = PackageIcons.Replace(layout, manifestPath, psfDirectory);
+    Report(progress, "Copying the package support files.", headline: true);
     CopyPsf(psfDirectory, layout);
     return icons;
   }
@@ -460,7 +481,7 @@ public sealed class PackageBuilder : IPackageBuilder
     return missing;
   }
 
-  private static string Pack(string output, string layout)
+  private static string Pack(string output, string layout, IProgress<PackageProgress>? progress)
   {
     string makeappx = SdkPackagingTools.MakeAppx();
     if (!File.Exists(makeappx))
@@ -474,7 +495,8 @@ public sealed class PackageBuilder : IPackageBuilder
       File.Delete(package);
     }
 
-    (int code, string stdout, string stderr) = Run(makeappx, ["pack", "/d", layout, "/p", package, "/o"]);
+    Report(progress, "makeappx pack", headline: true);
+    (int code, string stdout, string stderr) = Run(makeappx, ["pack", "/d", layout, "/p", package, "/o"], progress);
     if (code != 0)
     {
       throw new InvalidOperationException($"makeappx failed ({code}). {Tail(stderr + stdout)}");
@@ -483,7 +505,7 @@ public sealed class PackageBuilder : IPackageBuilder
     return package;
   }
 
-  private static void Sign(string package, string pfxPath, string? password)
+  private static void Sign(string package, string pfxPath, string? password, IProgress<PackageProgress>? progress)
   {
     string signtool = SdkPackagingTools.SignTool();
     if (!File.Exists(signtool))
@@ -499,14 +521,15 @@ public sealed class PackageBuilder : IPackageBuilder
     }
 
     arguments.Add(package);
-    (int code, string stdout, string stderr) = Run(signtool, arguments);
+    Report(progress, "signtool sign", headline: true);
+    (int code, string stdout, string stderr) = Run(signtool, arguments, progress);
     if (code != 0)
     {
       throw new InvalidOperationException($"signtool failed ({code}). {Tail(stderr + stdout)}");
     }
   }
 
-  private static (int Code, string Stdout, string Stderr) Run(string fileName, IReadOnlyList<string> arguments)
+  private static (int Code, string Stdout, string Stderr) Run(string fileName, IReadOnlyList<string> arguments, IProgress<PackageProgress>? progress)
   {
     ProcessStartInfo info = new()
     {
@@ -521,16 +544,74 @@ public sealed class PackageBuilder : IPackageBuilder
       info.ArgumentList.Add(argument);
     }
 
+    string tool = Path.GetFileNameWithoutExtension(fileName);
+    StringBuilder stdout = new();
+    StringBuilder stderr = new();
     using Process process = new() { StartInfo = info };
+    process.OutputDataReceived += (_, e) => CaptureToolLine(stdout, e.Data, tool, progress);
+    process.ErrorDataReceived += (_, e) => CaptureToolLine(stderr, e.Data, tool, progress);
     if (!process.Start())
     {
       throw new InvalidOperationException($"Could not start {Path.GetFileName(fileName)}.");
     }
 
-    Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
-    Task<string> errorTask = process.StandardError.ReadToEndAsync();
+    process.BeginOutputReadLine();
+    process.BeginErrorReadLine();
     process.WaitForExit();
-    return (process.ExitCode, outputTask.GetAwaiter().GetResult(), errorTask.GetAwaiter().GetResult());
+    return (process.ExitCode, stdout.ToString(), stderr.ToString());
+  }
+
+  private static void CaptureToolLine(StringBuilder buffer, string? data, string tool, IProgress<PackageProgress>? progress)
+  {
+    if (string.IsNullOrEmpty(data))
+    {
+      return;
+    }
+
+    buffer.AppendLine(data);
+    foreach (string part in data.Split('\r', StringSplitOptions.RemoveEmptyEntries))
+    {
+      string line = part.Trim();
+      if (line.Length == 0)
+      {
+        continue;
+      }
+
+      if (line.Length > 2000)
+      {
+        line = line[..2000];
+      }
+
+      bool isError = line.Contains("error", StringComparison.OrdinalIgnoreCase)
+        || line.Contains("failed", StringComparison.OrdinalIgnoreCase);
+      progress?.Report(new PackageProgress($"{tool}: {line}", isError));
+    }
+  }
+
+  private static void NoteReading(IProgress<PackageProgress>? progress, object gate, long[] lastReport, string text, bool force)
+  {
+    lock (gate)
+    {
+      long now = Environment.TickCount64;
+      if (!force && now - lastReport[0] < 400)
+      {
+        return;
+      }
+
+      lastReport[0] = now;
+    }
+
+    Report(progress, text);
+  }
+
+  private static void Report(IProgress<PackageProgress>? progress, string text, bool isError = false, bool headline = false)
+  {
+    if (string.IsNullOrWhiteSpace(text))
+    {
+      return;
+    }
+
+    progress?.Report(new PackageProgress(text, isError, headline));
   }
 
   private static string Describe(string layout, string? package, bool signed, int written, IReadOnlyList<InventoryEntry> missing, IReadOnlyList<string> manifestGaps, PackageIcons.Result icons)
