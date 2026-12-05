@@ -7,7 +7,7 @@ namespace SixPack.Sources.SevenZip;
 
 internal static class SevenZipScan
 {
-  private const int MaxArchiveDepth = 8;
+  private const int MaxArchiveDepth = 16;
   private const int MaxLeafFiles = 100_000;
   private const int SegmentBytes = 256 * 1024;
   private const int SegmentBudget = 512;
@@ -111,7 +111,8 @@ internal static class SevenZipScan
       }
 
       FileInfo info = new(path);
-      if (ArchivePaths.IsArchiveExtension(path) || (ArchivePaths.IsExe(path) && ArchivePaths.LooksLikeIExpress(path)))
+      bool expand = ArchivePaths.LooksLikeMicrosoftExpand(path);
+      if (expand || ArchivePaths.IsArchiveExtension(path) || (ArchivePaths.IsExe(path) && ArchivePaths.LooksLikeIExpress(path)))
       {
         AddArchive(new ArchiveWork
         {
@@ -119,6 +120,7 @@ internal static class SevenZipScan
           Depth = 0,
           TopLevel = true,
           Size = info.Length,
+          Formats = expand ? new[] { ArchiveFormats.MsLz } : null,
         });
         return;
       }
@@ -223,7 +225,8 @@ internal static class SevenZipScan
 
         FileInfo info = new(full);
         SourceFile file = new(relative, info.Length);
-        bool archive = work.Depth < MaxArchiveDepth && (ArchivePaths.IsArchiveExtension(full) || (ArchivePaths.IsExe(full) && ArchivePaths.LooksLikeIExpress(full)));
+        bool expand = ArchivePaths.LooksLikeMicrosoftExpand(full);
+        bool archive = work.Depth < MaxArchiveDepth && (expand || ArchivePaths.IsArchiveExtension(full) || (ArchivePaths.IsExe(full) && ArchivePaths.LooksLikeIExpress(full)));
         if (archive && CabLinkReader.TryReadFile(full, out CabLink link) && link.IsChained)
         {
           SubmitDisk(file, full, null);
@@ -240,6 +243,7 @@ internal static class SevenZipScan
             Notify = true,
             Size = info.Length,
             ContainerHashed = true,
+            Formats = expand ? new[] { ArchiveFormats.MsLz } : null,
           });
         }
         else
@@ -375,6 +379,45 @@ internal static class SevenZipScan
       {
         session?.Dispose();
       }
+    }
+
+    private static bool HasSzdd(ArchiveWork work)
+    {
+      if (work.OwnedStream is not null)
+      {
+        return ArchivePaths.HasSzddSignature(work.OwnedStream);
+      }
+
+      if (work.DiskPath is null)
+      {
+        return false;
+      }
+
+      try
+      {
+        using (FileStream stream = File.OpenRead(work.DiskPath))
+        {
+          return ArchivePaths.HasSzddSignature(stream);
+        }
+      }
+      catch (IOException)
+      {
+        return false;
+      }
+      catch (UnauthorizedAccessException)
+      {
+        return false;
+      }
+    }
+
+    private static bool CapturedExtractor(ArchiveWork work)
+    {
+      if (work.OwnedStream is not null)
+      {
+        return ArchivePaths.HasExtractOpt(work.OwnedStream);
+      }
+
+      return work.DiskPath is not null && ArchivePaths.LooksLikeIExpress(work.DiskPath);
     }
 
     private static bool IsExeWork(ArchiveWork work)
@@ -531,7 +574,7 @@ internal static class SevenZipScan
 
     private OpenSink OpenSinkFor(ArchiveWork work, SourceFile file, ArchiveItem item, List<ArchiveWork> parked)
     {
-      if (work.Depth + 1 < MaxArchiveDepth && ArchivePaths.IsArchiveExtension(item.Name))
+      if (work.Depth + 1 < MaxArchiveDepth && (ArchivePaths.IsArchiveExtension(item.Name) || ArchivePaths.IsExe(item.Name) || ArchivePaths.IsExpandName(item.Name)))
       {
         Capture capture = Capture.Create(this, item.Size, ArchivePaths.NestedFileName(item.Name));
         return new OpenSink(new StreamOut(capture), () => capture.CommitArchive(this, file, work.Depth + 1, parked), capture.Abort);
@@ -1498,6 +1541,23 @@ internal static class SevenZipScan
           ReleaseReserved = scan.ReleaseNested,
         };
         HandOff(nested);
+        if (ArchivePaths.IsExe(file.RelativePath) && !CapturedExtractor(nested))
+        {
+          nested.Dispose();
+          return;
+        }
+
+        if (ArchivePaths.IsExpandName(file.RelativePath))
+        {
+          if (!HasSzdd(nested))
+          {
+            nested.Dispose();
+            return;
+          }
+
+          nested.Formats = new[] { ArchiveFormats.MsLz };
+        }
+
         if (TryReadParkedLink(nested, out _))
         {
           parked.Add(nested);

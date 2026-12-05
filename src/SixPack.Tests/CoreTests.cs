@@ -496,6 +496,7 @@ public class CoreTests
       stream.CopyTo(Stream.Null);
     });
     Assert.Contains(exeFiles, path => path.EndsWith("sp698ent.inf", StringComparison.OrdinalIgnoreCase));
+    Assert.Contains(exeFiles, path => path.EndsWith("vcredist.exe/VCRedist.inf", StringComparison.OrdinalIgnoreCase));
     Assert.Contains(exeFiles, path => path.EndsWith("RCDATA/CABINET", StringComparison.OrdinalIgnoreCase));
     Assert.DoesNotContain(exeFiles, path => path.EndsWith(".text", StringComparison.OrdinalIgnoreCase));
     AssertScratchIsClear();
@@ -522,6 +523,217 @@ public class CoreTests
     Assert.Contains(msiFiles, path => path.EndsWith("MSWINSCK.cab", StringComparison.OrdinalIgnoreCase));
     Assert.DoesNotContain(msiFiles, path => path.Contains("!File", StringComparison.Ordinal));
     AssertScratchIsClear();
+  }
+
+  [Fact]
+  public void ReadEach_hashes_an_exe_inside_an_archive_when_it_cannot_be_extracted()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-exe-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    string zipPath = Path.Combine(root, "tools.zip");
+    try
+    {
+      using (FileStream stream = File.Create(zipPath))
+      using (System.IO.Compression.ZipArchive zip = new(stream, System.IO.Compression.ZipArchiveMode.Create))
+      {
+        System.IO.Compression.ZipArchiveEntry entry = zip.CreateEntry("hello.exe");
+        using (Stream writer = entry.Open())
+        {
+          writer.Write("abc"u8);
+        }
+      }
+
+      SevenZipSourceOpener opener = new();
+      int seen = 0;
+      opener.ReadEach(zipPath, (file, stream) =>
+      {
+        seen++;
+        Assert.Equal("tools.zip/hello.exe", file.RelativePath);
+        using (StreamReader reader = new(stream, leaveOpen: true))
+        {
+          Assert.Equal("abc", reader.ReadToEnd());
+        }
+      });
+      Assert.Equal(1, seen);
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
+  public void ReadEach_expands_microsoft_single_file_compression()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-szdd-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    string folder = Path.Combine(root, "folder");
+    Directory.CreateDirectory(folder);
+    byte[] compressed =
+    [
+      0x53, 0x5A, 0x44, 0x44, 0x88, 0xF0, 0x27, 0x33, 0x41,
+      0x00, 0x03, 0x00, 0x00, 0x00,
+      0x07, 0x61, 0x62, 0x63,
+    ];
+    string compressedPath = Path.Combine(folder, "hi.dl_");
+    File.WriteAllBytes(compressedPath, compressed);
+    string zipPath = Path.Combine(root, "packed.zip");
+    try
+    {
+      using (FileStream stream = File.Create(zipPath))
+      using (System.IO.Compression.ZipArchive zip = new(stream, System.IO.Compression.ZipArchiveMode.Create))
+      {
+        System.IO.Compression.ZipArchiveEntry expand = zip.CreateEntry("hi.dl_");
+        using (Stream writer = expand.Open())
+        {
+          writer.Write(compressed);
+        }
+
+        System.IO.Compression.ZipArchiveEntry plain = zip.CreateEntry("note.ex_");
+        using (Stream writer = plain.Open())
+        {
+          writer.Write("abc"u8);
+        }
+      }
+
+      SevenZipSourceOpener opener = new();
+      SourceDescription description = opener.Describe(compressedPath);
+      Assert.Equal(SourceKind.Archive, description.Kind);
+      Assert.Equal("Microsoft Expand", description.Format);
+
+      List<string> zipFiles = [];
+      opener.ReadEach(zipPath, (file, stream) =>
+      {
+        zipFiles.Add(file.RelativePath);
+        if (file.RelativePath.EndsWith("hi.dll", StringComparison.OrdinalIgnoreCase)
+          || file.RelativePath.EndsWith("note.ex_", StringComparison.OrdinalIgnoreCase))
+        {
+          using (StreamReader reader = new(stream, leaveOpen: true))
+          {
+            Assert.Equal("abc", reader.ReadToEnd());
+          }
+        }
+        else
+        {
+          stream.CopyTo(Stream.Null);
+        }
+      });
+      Assert.Contains("packed.zip/hi.dl_", zipFiles);
+      Assert.Contains("packed.zip/hi.dl_/hi.dll", zipFiles);
+      Assert.Contains("packed.zip/note.ex_", zipFiles);
+      Assert.Equal(3, zipFiles.Count);
+
+      List<string> folderFiles = [];
+      opener.ReadEach(folder, (file, stream) =>
+      {
+        folderFiles.Add(file.RelativePath);
+        if (file.RelativePath.EndsWith("hi.dll", StringComparison.OrdinalIgnoreCase))
+        {
+          using (StreamReader reader = new(stream, leaveOpen: true))
+          {
+            Assert.Equal("abc", reader.ReadToEnd());
+          }
+        }
+        else
+        {
+          stream.CopyTo(Stream.Null);
+        }
+      });
+      Assert.Contains("hi.dl_", folderFiles);
+      Assert.Contains("hi.dl_/hi.dll", folderFiles);
+      Assert.Equal(2, folderFiles.Count);
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
+  public void ReadEach_opens_cabinets_named_cab1_and_cab2()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-cabn-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    string set = Path.Combine(root, "set");
+    Directory.CreateDirectory(set);
+    try
+    {
+      File.WriteAllText(Path.Combine(root, "alpha.txt"), "one");
+      File.WriteAllText(Path.Combine(root, "beta.txt"), "two");
+      MakeCabinet(root, set, "alpha.txt", "alpha.cab1");
+      MakeCabinet(root, set, "beta.txt", "beta.cab2");
+
+      string zipPath = Path.Combine(root, "pieces.zip");
+      using (FileStream zipStream = File.Create(zipPath))
+      using (System.IO.Compression.ZipArchive zip = new(zipStream, System.IO.Compression.ZipArchiveMode.Create))
+      {
+        foreach (string cabinet in Directory.GetFiles(set))
+        {
+          System.IO.Compression.ZipArchiveEntry entry = zip.CreateEntry(Path.GetFileName(cabinet));
+          using (Stream writer = entry.Open())
+          using (FileStream reader = File.OpenRead(cabinet))
+          {
+            reader.CopyTo(writer);
+          }
+        }
+      }
+
+      SevenZipSourceOpener opener = new();
+      Assert.Equal(SourceKind.Archive, opener.Describe(Path.Combine(set, "alpha.cab1")).Kind);
+      Assert.Equal("Cabinet", opener.Describe(Path.Combine(set, "beta.cab2")).Format);
+
+      void Check(string source)
+      {
+        Dictionary<string, string> found = new(StringComparer.OrdinalIgnoreCase);
+        opener.ReadEach(source, (file, stream) =>
+        {
+          using (StreamReader reader = new(stream, leaveOpen: true))
+          {
+            found[file.RelativePath] = reader.ReadToEnd();
+          }
+        });
+        string alpha = Assert.Single(found.Keys, path => path.EndsWith("alpha.txt", StringComparison.OrdinalIgnoreCase));
+        string beta = Assert.Single(found.Keys, path => path.EndsWith("beta.txt", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("one", found[alpha]);
+        Assert.Equal("two", found[beta]);
+        Assert.Contains(found.Keys, path => path.EndsWith("alpha.cab1", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(found.Keys, path => path.EndsWith("beta.cab2", StringComparison.OrdinalIgnoreCase));
+      }
+
+      Check(zipPath);
+      Check(set);
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  private static void MakeCabinet(string root, string set, string fileName, string cabinetName)
+  {
+    string directive = Path.Combine(root, Path.GetFileNameWithoutExtension(cabinetName) + ".ddf");
+    File.WriteAllText(directive, ".Set Cabinet=on\r\n.Set Compress=on\r\n.Set CabinetNameTemplate=" + cabinetName + "\r\n.Set DiskDirectoryTemplate=" + set + "\r\n" + fileName + "\r\n");
+    using (Process process = new())
+    {
+      process.StartInfo = new ProcessStartInfo
+      {
+        FileName = "makecab.exe",
+        Arguments = "/F \"" + directive + "\"",
+        WorkingDirectory = root,
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+      };
+      Assert.True(process.Start());
+      string output = process.StandardOutput.ReadToEnd();
+      string error = process.StandardError.ReadToEnd();
+      process.WaitForExit();
+      Assert.True(process.ExitCode == 0, output + error);
+    }
   }
 
   [Fact]

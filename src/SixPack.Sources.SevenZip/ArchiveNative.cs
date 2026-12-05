@@ -9,6 +9,7 @@ internal static class ArchiveFormats
   public static readonly Guid Rar = Guid.Parse("23170f69-40c1-278a-1000-000110030000");
   public static readonly Guid SevenZip = Guid.Parse("23170f69-40c1-278a-1000-000110070000");
   public static readonly Guid Cab = Guid.Parse("23170f69-40c1-278a-1000-000110080000");
+  public static readonly Guid MsLz = Guid.Parse("23170f69-40c1-278a-1000-000110d50000");
   public static readonly Guid Xz = Guid.Parse("23170f69-40c1-278a-1000-0001100c0000");
   public static readonly Guid Rar5 = Guid.Parse("23170f69-40c1-278a-1000-000110cc0000");
   public static readonly Guid Pe = Guid.Parse("23170f69-40c1-278a-1000-000110dd0000");
@@ -29,7 +30,35 @@ internal static class ArchiveFormats
       }
     }
 
+    if (ArchivePaths.LooksLikeMicrosoftExpand(path))
+    {
+      return new[] { MsLz };
+    }
+
     return ForExtension(Path.GetExtension(path));
+  }
+
+  public static bool IsCabinetExtension(string extension)
+  {
+    if (extension.Equals(".cab", StringComparison.OrdinalIgnoreCase))
+    {
+      return true;
+    }
+
+    if (extension.Length <= 4 || !extension.StartsWith(".cab", StringComparison.OrdinalIgnoreCase))
+    {
+      return false;
+    }
+
+    for (int index = 4; index < extension.Length; index++)
+    {
+      if (!char.IsAsciiDigit(extension[index]))
+      {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   public static Guid[] ForExtension(string extension)
@@ -54,7 +83,7 @@ internal static class ArchiveFormats
       return new[] { Rar, Rar5 };
     }
 
-    if (extension.Equals(".cab", StringComparison.OrdinalIgnoreCase))
+    if (IsCabinetExtension(extension))
     {
       return new[] { Cab };
     }
@@ -179,6 +208,18 @@ internal sealed class ArchiveSession : IDisposable
       attempt = new[] { ArchiveFormats.SniffRar(stream) };
     }
 
+    if (openCallback is null)
+    {
+      foreach (Guid format in attempt)
+      {
+        if (format == ArchiveFormats.MsLz)
+        {
+          openCallback = new ArchiveNameCallback(LeafName(displayName));
+          break;
+        }
+      }
+    }
+
     foreach (Guid format in attempt)
     {
       IInArchive archive = SevenZipLibrary.Create(format);
@@ -207,6 +248,12 @@ internal sealed class ArchiveSession : IDisposable
 
     DisposeCallback(openCallback);
     throw new ArchiveOpenException(displayName);
+  }
+
+  private static string LeafName(string displayName)
+  {
+    int slash = displayName.LastIndexOfAny(['/', '\\']);
+    return slash >= 0 ? displayName[(slash + 1)..] : displayName;
   }
 
   private static void DisposeCallback(IArchiveOpenCallback? openCallback)
@@ -813,5 +860,46 @@ internal sealed class CabVolumeCallback : IArchiveOpenCallback, IArchiveOpenVolu
     }
 
     _streams.Clear();
+  }
+}
+
+[ComVisible(true)]
+internal sealed class ArchiveNameCallback : IArchiveOpenCallback, IArchiveOpenVolumeCallback, IDisposable
+{
+  private readonly string _name;
+
+  public ArchiveNameCallback(string name)
+  {
+    _name = name;
+  }
+
+  public void SetTotal(IntPtr files, IntPtr bytes)
+  {
+  }
+
+  public void SetCompleted(IntPtr files, IntPtr bytes)
+  {
+  }
+
+  public int GetProperty(uint propertyId, ref PropVariant value)
+  {
+    value = default;
+    if (propertyId == 4 && _name.Length > 0)
+    {
+      value.Vt = 8;
+      value.Pointer = Marshal.StringToBSTR(_name);
+    }
+
+    return 0;
+  }
+
+  public int GetStream(string name, out IInStream? stream)
+  {
+    stream = null;
+    return 1;
+  }
+
+  public void Dispose()
+  {
   }
 }

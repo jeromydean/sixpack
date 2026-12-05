@@ -57,9 +57,19 @@ public sealed class SevenZipSourceOpener : ISourceOpener
       return new SourceDescription(path, SourceKind.Archive, format);
     }
 
+    if (ArchiveFormats.IsCabinetExtension(extension))
+    {
+      return new SourceDescription(path, SourceKind.Archive, "Cabinet");
+    }
+
     if (ArchivePaths.IsExe(path) && ArchivePaths.LooksLikeIExpress(path))
     {
       return new SourceDescription(path, SourceKind.Archive, "Self-extractor");
+    }
+
+    if (ArchivePaths.LooksLikeMicrosoftExpand(path))
+    {
+      return new SourceDescription(path, SourceKind.Archive, "Microsoft Expand");
     }
 
     return new SourceDescription(path, SourceKind.Unknown, "File");
@@ -244,6 +254,64 @@ internal static class ArchivePaths
     string extension = Path.GetExtension(path);
     return extension.Equals(".msi", StringComparison.OrdinalIgnoreCase)
       || extension.Equals(".msm", StringComparison.OrdinalIgnoreCase);
+  }
+
+  public static bool IsExpandName(string path)
+  {
+    string extension = Path.GetExtension(path);
+    return extension.Length > 1 && extension[^1] == '_';
+  }
+
+  public static bool LooksLikeMicrosoftExpand(string path)
+  {
+    if (!IsExpandName(path))
+    {
+      return false;
+    }
+
+    try
+    {
+      using (FileStream stream = File.OpenRead(path))
+      {
+        return HasSzddSignature(stream);
+      }
+    }
+    catch (IOException)
+    {
+      return false;
+    }
+    catch (UnauthorizedAccessException)
+    {
+      return false;
+    }
+  }
+
+  public static bool HasSzddSignature(Stream stream)
+  {
+    long position = 0;
+    if (stream.CanSeek)
+    {
+      position = stream.Position;
+      stream.Position = 0;
+    }
+
+    Span<byte> signature = stackalloc byte[9];
+    int read = stream.Read(signature);
+    if (stream.CanSeek)
+    {
+      stream.Position = position;
+    }
+
+    return read == 9
+      && signature[0] == 0x53
+      && signature[1] == 0x5A
+      && signature[2] == 0x44
+      && signature[3] == 0x44
+      && signature[4] == 0x88
+      && signature[5] == 0xF0
+      && signature[6] == 0x27
+      && signature[7] == 0x33
+      && signature[8] == 0x41;
   }
 
   public static bool LooksLikeIExpress(string path)
