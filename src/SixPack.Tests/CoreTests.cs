@@ -35,6 +35,18 @@ public class CoreTests
     Assert.Contains(inventory.Entries, entry => entry.RelativePath == "SystemX86/MSVBVM60.DLL"
       && entry.Sha256 == "898288bd3b21d0e7d5f406df2e0b69a5bbfa4f241baf29a2cdf8a3cf4d4619f2"
       && entry.Size == 1436032);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/VIntDev98/bin/resources/1033/VIDWEBUI.DLL"
+      && entry.Sha256 == "5bcf69cf1481b92f5dc10375b004361b9473f8b713fd8b22224e49e2237e4fe1"
+      && entry.Size == 197632);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VS-Ent98/vmodeler/MSVM.EXE"
+      && entry.Sha256 == "21d0293f4591bb463a4e1d89142afd74e32cb2367dfb8c4f2e3e1980b9274525"
+      && entry.Size == 4614656);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/win32/SSADMIN.EXE"
+      && entry.Sha256 == "37dc9f2267522391de74fa1f13ea7bd4dae23792b4d859f30f2fba9211a2ebcd"
+      && entry.Size == 19456);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/win32/SSEXP.EXE"
+      && entry.Sha256 == "a955e2238b770fc4cd891fb540a1370f1ba48e290bcdc0e73da757b301b45ce3"
+      && entry.Size == 27648);
     Assert.Contains(inventory.Entries, entry => entry.RelativePath.StartsWith("Common Programs/", StringComparison.Ordinal) && !entry.Required);
     Assert.Contains(inventory.Entries, entry => EmptyFiles.CanCreate(entry) && entry.Required);
     Assert.All(inventory.Entries.Where(entry => entry.Size == 0), entry => Assert.True(EmptyFiles.CanCreate(entry)));
@@ -57,6 +69,10 @@ public class CoreTests
     string runtime = MissingFileGuide.WhereToLook("SystemX86/MSVBVM60.DLL");
     Assert.Contains("SysWOW64", runtime, StringComparison.Ordinal);
     Assert.Contains("6.00.9848", runtime, StringComparison.Ordinal);
+
+    string commonControls = MissingFileGuide.WhereToLook("ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VB/Controls/Controls_Backup/comctl32.dll");
+    Assert.Contains("Windows 10 21H2", commonControls, StringComparison.Ordinal);
+    Assert.Contains("SysWOW64", commonControls, StringComparison.Ordinal);
 
     string header = MissingFileGuide.WhereToLook("ProgramFilesX86/Microsoft Visual Studio/VB98/VB6.EXE");
     Assert.Contains("vs6sp5.exe", header, StringComparison.Ordinal);
@@ -163,23 +179,28 @@ public class CoreTests
       File.WriteAllText(runtime, "windows-runtime");
       string other = Path.Combine(root, "TLBINF32.DLL");
       File.WriteAllText(other, "different");
+      string common = Path.Combine(root, "comctl32.dll");
+      File.WriteAllText(common, "win10-comctl");
       Sha256FileHasher hasher = new();
       string runtimeHash = hasher.Hash(new MemoryStream("windows-runtime"u8.ToArray()));
       string catalogHash = hasher.Hash(new MemoryStream("catalog-runtime"u8.ToArray()));
+      string commonHash = hasher.Hash(new MemoryStream("win10-comctl"u8.ToArray()));
       MemoryInventory inventory = new(
       [
         new InventoryEntry("SystemX86/MSVBVM60.DLL", runtimeHash, new FileInfo(runtime).Length, true),
         new InventoryEntry("SystemX86/TLBINF32.DLL", catalogHash, new FileInfo(other).Length, true),
+        new InventoryEntry("ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VB/Controls/Controls_Backup/comctl32.dll", commonHash, new FileInfo(common).Length, true),
         new InventoryEntry("Common/VSS/data/names.dat", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 4, true),
       ]);
       MatchService match = new(new UnusedOpener(), hasher, inventory, new FixedWindowsFiles(root));
       MatchResult result = match.Match([]);
-      Assert.Equal(1, result.FoundRequiredCount);
+      Assert.Equal(2, result.FoundRequiredCount);
       Assert.DoesNotContain(result.Missing, entry => entry.RelativePath == "SystemX86/MSVBVM60.DLL");
+      Assert.DoesNotContain(result.Missing, entry => entry.RelativePath.EndsWith("comctl32.dll", StringComparison.OrdinalIgnoreCase));
       Assert.Contains(result.Missing, entry => entry.RelativePath == "SystemX86/TLBINF32.DLL");
       Assert.Contains(result.Missing, entry => entry.RelativePath == "Common/VSS/data/names.dat");
       Assert.Empty(result.Unexpected);
-      Assert.Contains("Windows already has 1 matching file", result.Message, StringComparison.Ordinal);
+      Assert.Contains("Windows already has 2 matching files", result.Message, StringComparison.Ordinal);
     }
     finally
     {
@@ -1222,11 +1243,6 @@ public class CoreTests
 
     public override IEnumerable<string> Candidates(string relativePath)
     {
-      if (!relativePath.StartsWith("SystemX86/", StringComparison.OrdinalIgnoreCase))
-      {
-        yield break;
-      }
-
       yield return Path.Combine(_directory, Path.GetFileName(relativePath));
     }
   }

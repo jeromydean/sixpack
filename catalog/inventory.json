@@ -10850,7 +10850,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VS-Ent98/vmodeler/MSVM.EXE",
-      "sha256": "28e45df0162a066a5ec6b90f868b0491020f0348fde29a709a181b989342eb77",
+      "sha256": "21d0293f4591bb463a4e1d89142afd74e32cb2367dfb8c4f2e3e1980b9274525",
       "size": 4614656,
       "required": true
     },
@@ -12050,7 +12050,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/win32/SSADMIN.EXE",
-      "sha256": "73d358e2780ef28f579aac1a68b04ca551615f14ce8dbed81577aea67ed87604",
+      "sha256": "37dc9f2267522391de74fa1f13ea7bd4dae23792b4d859f30f2fba9211a2ebcd",
       "size": 19456,
       "required": true
     },
@@ -12068,7 +12068,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/win32/SSEXP.EXE",
-      "sha256": "e9105d2adaf79179d544f48fe6cbcfd6acc1b3ba8cab0a60dcad4a456af49bcc",
+      "sha256": "a955e2238b770fc4cd891fb540a1370f1ba48e290bcdc0e73da757b301b45ce3",
       "size": 27648,
       "required": true
     },
@@ -40208,7 +40208,7 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VIntDev98/bin/resources/1033/VIDWEBUI.DLL",
-      "sha256": "8900c9ade1dde245e55e62b84a76d6c6dbb65e4c9db325a7e123de7491efa05b",
+      "sha256": "5bcf69cf1481b92f5dc10375b004361b9473f8b713fd8b22224e49e2237e4fe1",
       "size": 197632,
       "required": true
     },
