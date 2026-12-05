@@ -1,9 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SixPack.ViewModels"
+             xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
              x:Class="SixPack.Views.BuildView"
              x:DataType="vm:BuildViewModel">
   <StackPanel Spacing="16" MaxWidth="640">
+    <iconPacks:PackIconMaterial Kind="PackageVariantClosed" Width="32" Height="32" Foreground="{DynamicResource BrushAccent}"/>
     <TextBlock Text="BUILD" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushMuted}" LetterSpacing="1.4"/>
     <TextBlock Text="Pack and sign." FontSize="32" FontWeight="SemiBold"/>
     <TextBlock TextWrapping="Wrap" FontSize="16" LineHeight="24"

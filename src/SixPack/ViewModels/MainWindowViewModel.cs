@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IconPacks.Avalonia.Material;
 using SixPack.Services;
 
 namespace SixPack.ViewModels;
@@ -34,12 +35,12 @@ public partial class MainWindowViewModel : ViewModelBase
     ];
     Steps =
     [
-      new WizardStepItem(WizardStep.Welcome, 1, "Welcome", "#4EB4F0", Select),
-      new WizardStepItem(WizardStep.Sources, 2, "Sources", "#7C5CBF", Select),
-      new WizardStepItem(WizardStep.Match, 3, "Match", "#2F8FD6", Select),
-      new WizardStepItem(WizardStep.Certificate, 4, "Certificate", "#3E9B4F", Select),
-      new WizardStepItem(WizardStep.Build, 5, "Build", "#E8872E", Select),
-      new WizardStepItem(WizardStep.Install, 6, "Install", "#E2B43A", Select),
+      new WizardStepItem(WizardStep.Welcome, 1, "Welcome", "#4EB4F0", PackIconMaterialKind.HomeOutline, Select),
+      new WizardStepItem(WizardStep.Sources, 2, "Sources", "#7C5CBF", PackIconMaterialKind.FolderMultipleOutline, Select),
+      new WizardStepItem(WizardStep.Match, 3, "Match", "#2F8FD6", PackIconMaterialKind.FileSearchOutline, Select),
+      new WizardStepItem(WizardStep.Certificate, 4, "Certificate", "#3E9B4F", PackIconMaterialKind.CertificateOutline, Select),
+      new WizardStepItem(WizardStep.Build, 5, "Build", "#E8872E", PackIconMaterialKind.PackageVariantClosed, Select),
+      new WizardStepItem(WizardStep.Install, 6, "Install", "#E2B43A", PackIconMaterialKind.Download, Select),
     ];
     navigator.GoToRequested += Select;
     Select(WizardStep.Welcome);

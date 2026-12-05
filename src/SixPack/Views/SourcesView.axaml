@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SixPack.ViewModels"
              xmlns:conv="using:Avalonia.Data.Converters"
+             xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
              x:Class="SixPack.Views.SourcesView"
              x:DataType="vm:SourcesViewModel">
   <ScrollViewer>
@@ -11,8 +12,18 @@
       <TextBlock TextWrapping="Wrap" FontSize="16" LineHeight="24"
                  Text="Add each folder, archive, or ISO. Zip, 7z, ISO, MSI, and the other formats 7-Zip can read all count, including cabinets and self-extracting installers packed inside them."/>
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="Add folder" Command="{Binding AddFolderCommand}" Classes="accent"/>
-        <Button Content="Add archive or ISO" Command="{Binding AddArchiveCommand}" Classes="quiet"/>
+        <Button Command="{Binding AddFolderCommand}" Classes="accent">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <iconPacks:PackIconMaterial Kind="FolderPlusOutline" Width="18" Height="18"/>
+            <TextBlock Text="Add folder" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Button Command="{Binding AddArchiveCommand}" Classes="quiet">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <iconPacks:PackIconMaterial Kind="ArchiveArrowDownOutline" Width="18" Height="18"/>
+            <TextBlock Text="Add archive or ISO" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
       </StackPanel>
       <TextBlock Text="No sources yet." IsVisible="{Binding !HasSources}" Foreground="{DynamicResource BrushMuted}"/>
       <ItemsControl ItemsSource="{Binding Items}">
@@ -25,11 +36,16 @@
           <DataTemplate x:DataType="vm:SourceItemViewModel">
             <Border Background="{DynamicResource BrushCard}" BorderBrush="{DynamicResource BrushLine}" BorderThickness="1" CornerRadius="10" Padding="14,10">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <Border Grid.Column="0" Background="{DynamicResource BrushRail}" CornerRadius="6" Padding="8,4" Margin="0,0,12,0">
-                  <TextBlock Text="{Binding Format}" FontSize="12" FontWeight="SemiBold"/>
-                </Border>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="0,0,12,0" VerticalAlignment="Center">
+                  <iconPacks:PackIconMaterial Kind="{Binding Icon}" Width="18" Height="18" Foreground="{DynamicResource BrushAccent}"/>
+                  <Border Background="{DynamicResource BrushRail}" CornerRadius="6" Padding="8,4">
+                    <TextBlock Text="{Binding Format}" FontSize="12" FontWeight="SemiBold"/>
+                  </Border>
+                </StackPanel>
                 <TextBlock Grid.Column="1" Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
-                <Button Grid.Column="2" Content="Remove" Command="{Binding RemoveCommand}" Classes="quiet" Margin="12,0,0,0"/>
+                <Button Grid.Column="2" Command="{Binding RemoveCommand}" Classes="quiet icon" Margin="12,0,0,0" ToolTip.Tip="Remove">
+                  <iconPacks:PackIconMaterial Kind="Close" Width="16" Height="16"/>
+                </Button>
               </Grid>
             </Border>
           </DataTemplate>

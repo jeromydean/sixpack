@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\SixPack.Core\SixPack.Core.csproj" />
     <ProjectReference Include="..\SixPack.Sources.SevenZip\SixPack.Sources.SevenZip.csproj" />
+    <ProjectReference Include="..\..\external\IconPacks.Avalonia\src\IconPacks.Avalonia.Material\IconPacks.Avalonia.Material.csproj" />
   </ItemGroup>
 
   <Import Project="..\SevenZipRuntime.targets" />

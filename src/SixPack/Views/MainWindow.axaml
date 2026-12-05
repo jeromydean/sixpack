@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:SixPack.ViewModels"
+        xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
         x:Class="SixPack.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="SixPack"
@@ -34,7 +35,7 @@
               <Button Classes="step" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="12">
                   <Border Width="28" Height="28" CornerRadius="14" Background="{Binding Accent}">
-                    <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#071422" FontWeight="SemiBold"/>
+                    <iconPacks:PackIconMaterial Kind="{Binding Icon}" Width="16" Height="16" Foreground="#071422" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                   </Border>
                   <TextBlock Text="{Binding Title}" VerticalAlignment="Center" FontSize="16"/>
                 </StackPanel>
@@ -58,8 +59,18 @@
         </TransitioningContentControl.PageTransition>
       </TransitioningContentControl>
       <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12" Margin="0,20,0,0">
-        <Button Content="Back" Command="{Binding BackCommand}" Classes="quiet" IsVisible="{Binding !IsFirst}"/>
-        <Button Content="Next" Command="{Binding NextCommand}" Classes="accent" IsVisible="{Binding !IsLast}"/>
+        <Button Command="{Binding BackCommand}" Classes="quiet" IsVisible="{Binding !IsFirst}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <iconPacks:PackIconMaterial Kind="ChevronLeft" Width="18" Height="18"/>
+            <TextBlock Text="Back" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Button Command="{Binding NextCommand}" Classes="accent" IsVisible="{Binding !IsLast}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Next" VerticalAlignment="Center"/>
+            <iconPacks:PackIconMaterial Kind="ChevronRight" Width="18" Height="18"/>
+          </StackPanel>
+        </Button>
       </StackPanel>
     </Grid>
   </Grid>

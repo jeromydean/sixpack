@@ -52,7 +52,7 @@ public sealed class AvaloniaDialogService : IDialogService
       {
         Title = title,
         SuggestedFileName = suggestedName,
-        DefaultExtension = "pfx",
+        DefaultExtension = ExtensionOf(suggestedName),
         FileTypeChoices = ToFileTypes([type]),
       });
     return file?.TryGetLocalPath();
@@ -66,6 +66,12 @@ public sealed class AvaloniaDialogService : IDialogService
     }
 
     return _window;
+  }
+
+  private static string ExtensionOf(string suggestedName)
+  {
+    string extension = Path.GetExtension(suggestedName).TrimStart('.');
+    return extension.Length == 0 ? "txt" : extension;
   }
 
   private static List<FilePickerFileType> ToFileTypes(IReadOnlyList<DialogFileType> types)

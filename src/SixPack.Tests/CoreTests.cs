@@ -30,6 +30,30 @@ public class CoreTests
   }
 
   [Fact]
+  public void Missing_file_guide_names_the_download_for_known_files()
+  {
+    string wheel = MissingFileGuide.WhereToLook("ProgramFilesX86/Microsoft Visual Studio/VB98/VB6IDEMouseWheelAddin.dll");
+    Assert.Contains("VB6MouseWheel.exe", wheel, StringComparison.Ordinal);
+    Assert.Contains("837910", wheel, StringComparison.Ordinal);
+
+    string control = MissingFileGuide.WhereToLook("SystemX86/mscomctl.OCX");
+    Assert.Contains("KB3096896", control, StringComparison.Ordinal);
+    Assert.Contains("VB60SP6-KB3096896-x86-ENU.msi", control, StringComparison.Ordinal);
+
+    string header = MissingFileGuide.WhereToLook("ProgramFilesX86/Microsoft Visual Studio/VB98/VB6.EXE");
+    Assert.Contains("vs6sp5.exe", header, StringComparison.Ordinal);
+    Assert.Contains("Vs6sp6.exe", header, StringComparison.Ordinal);
+
+    string export = MissingFileGuide.Export(
+    [
+      new InventoryEntry("ProgramFilesX86/Microsoft Visual Studio/VB98/VB6IDEMouseWheelAddin.dll", "dd5d0f9db6b3c1fc565551298bb39517d30406933bb37c3297705dae923eec14", 36864, true),
+    ]);
+    Assert.Contains("Internet Archive", export, StringComparison.Ordinal);
+    Assert.Contains("vs6sp5.exe", export, StringComparison.Ordinal);
+    Assert.Contains("dd5d0f9db6b3c1fc565551298bb39517d30406933bb37c3297705dae923eec14", export, StringComparison.Ordinal);
+  }
+
+  [Fact]
   public void Sha256_hashes_known_vector()
   {
     Sha256FileHasher hasher = new();

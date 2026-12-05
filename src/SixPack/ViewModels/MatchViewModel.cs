@@ -1,3 +1,4 @@
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SixPack.Core.Inventory;
@@ -12,12 +13,17 @@ public partial class MatchViewModel : ViewModelBase
   private readonly IMatchService _match;
   private readonly ISettingsStore _settings;
   private readonly IWizardNavigator _navigator;
+  private readonly IDialogService _dialogs;
+  private IReadOnlyList<InventoryEntry> _missingEntries = [];
 
-  public MatchViewModel(IMatchService match, ISettingsStore settings, IWizardNavigator navigator, IInventory inventory)
+  public MatchViewModel(IMatchService match, ISettingsStore settings, IWizardNavigator navigator, IInventory inventory, IDialogService dialogs)
   {
     _match = match;
     _settings = settings;
     _navigator = navigator;
+    _dialogs = dialogs;
+    Packages = MissingFileGuide.Packages.Select(note => new PackageNoteViewModel(note, SelectPackage)).ToArray();
+    SelectPackage(Packages[0]);
     if (inventory.IsPublished)
     {
       RequiredCount = inventory.Entries.Count(entry => entry.Required);
@@ -28,6 +34,7 @@ public partial class MatchViewModel : ViewModelBase
 
   [ObservableProperty]
   [NotifyCanExecuteChangedFor(nameof(CheckCommand))]
+  [NotifyCanExecuteChangedFor(nameof(ExportMissingCommand))]
   private bool _isBusy;
 
   [ObservableProperty]
@@ -58,10 +65,21 @@ public partial class MatchViewModel : ViewModelBase
   private string _currentFile = "";
 
   [ObservableProperty]
+  [NotifyCanExecuteChangedFor(nameof(ExportMissingCommand))]
   private IReadOnlyList<string> _missing = [];
 
   [ObservableProperty]
+  private string _exportStatus = "";
+
+  [ObservableProperty]
+  private PackageNoteViewModel? _selectedPackage;
+
+  [ObservableProperty]
   private IReadOnlyList<string> _unexpected = [];
+
+  public IReadOnlyList<PackageNoteViewModel> Packages { get; }
+
+  public bool HasMissing => Missing.Count > 0;
 
   private CancellationTokenSource? _scan;
 
@@ -85,6 +103,7 @@ public partial class MatchViewModel : ViewModelBase
     CancellationToken cancellationToken = _scan.Token;
     IsBusy = true;
     ShowLists = false;
+    ExportStatus = "";
     ScanIndeterminate = true;
     ScanProgress = 0;
     ScanDetail = "Opening source…";
@@ -154,6 +173,46 @@ public partial class MatchViewModel : ViewModelBase
     return !IsBusy;
   }
 
+  private bool CanExport()
+  {
+    return !IsBusy && Missing.Count > 0;
+  }
+
+  [RelayCommand(CanExecute = nameof(CanExport))]
+  private async Task ExportMissingAsync()
+  {
+    string? path = await _dialogs.PickSaveFileAsync("Export missing files", "sixpack-missing.txt", new DialogFileType("Text", ["*.txt"]));
+    if (path is null)
+    {
+      return;
+    }
+
+    try
+    {
+      string text = MissingFileGuide.Export(_missingEntries);
+      await File.WriteAllTextAsync(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+      ExportStatus = $"Saved {path}";
+    }
+    catch (IOException ex)
+    {
+      ExportStatus = ex.Message;
+    }
+    catch (UnauthorizedAccessException ex)
+    {
+      ExportStatus = ex.Message;
+    }
+  }
+
+  private void SelectPackage(PackageNoteViewModel package)
+  {
+    foreach (PackageNoteViewModel item in Packages)
+    {
+      item.IsSelected = ReferenceEquals(item, package);
+    }
+
+    SelectedPackage = package;
+  }
+
   private void Apply(MatchResult result)
   {
     FoundRequired = result.FoundRequiredCount;
@@ -174,6 +233,7 @@ public partial class MatchViewModel : ViewModelBase
       Message = result.Message;
       ShowLists = true;
     }
+    _missingEntries = result.Missing;
     List<string> missing = new(result.Missing.Count);
     foreach (InventoryEntry entry in result.Missing)
     {
@@ -181,6 +241,7 @@ public partial class MatchViewModel : ViewModelBase
     }
 
     Missing = missing;
+    OnPropertyChanged(nameof(HasMissing));
     Unexpected = result.Unexpected.ToArray();
   }
 }

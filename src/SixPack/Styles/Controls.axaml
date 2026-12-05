@@ -14,6 +14,11 @@
     <Setter Property="BorderBrush" Value="{DynamicResource BrushLine}"/>
     <Setter Property="BorderThickness" Value="1"/>
   </Style>
+  <Style Selector="Button.icon">
+    <Setter Property="Padding" Value="8"/>
+    <Setter Property="MinWidth" Value="36"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+  </Style>
   <Style Selector="Button.step">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -23,6 +28,19 @@
   </Style>
   <Style Selector="Button.step.selected">
     <Setter Property="Background" Value="{DynamicResource BrushCard}"/>
+  </Style>
+  <Style Selector="Button.pack">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="8,8"/>
+    <Setter Property="CornerRadius" Value="8"/>
+  </Style>
+  <Style Selector="Button.pack.selected">
+    <Setter Property="Background" Value="{DynamicResource BrushRail}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
   </Style>
   <Style Selector="TextBox">
     <Setter Property="MinHeight" Value="36"/>

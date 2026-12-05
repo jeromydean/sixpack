@@ -22,6 +22,7 @@
 
   <Application.Styles>
     <Fluent2Theme />
+    <StyleInclude Source="avares://IconPacks.Avalonia.Material/Material.axaml"/>
     <StyleInclude Source="avares://SixPack/Styles/Controls.axaml"/>
   </Application.Styles>
 </Application>
