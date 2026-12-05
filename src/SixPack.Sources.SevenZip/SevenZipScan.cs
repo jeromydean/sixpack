@@ -224,6 +224,7 @@ internal static class SevenZipScan
         SourceFile file = new(relative, info.Length);
         if (work.Depth < MaxArchiveDepth && (ArchivePaths.IsArchiveExtension(full) || (ArchivePaths.IsExe(full) && ArchivePaths.LooksLikeIExpress(full))))
         {
+          SubmitDisk(file, full, null);
           AddArchive(new ArchiveWork
           {
             DiskPath = full,
@@ -231,6 +232,7 @@ internal static class SevenZipScan
             Depth = work.Depth,
             Notify = true,
             Size = info.Length,
+            ContainerHashed = true,
           });
         }
         else
@@ -275,6 +277,11 @@ internal static class SevenZipScan
         if (work.TopLevel && !exe)
         {
           throw new InvalidOperationException($"Could not open {Path.GetFileName(work.DiskPath ?? display)}.");
+        }
+
+        if (work.ContainerHashed)
+        {
+          return;
         }
 
         SubmitOwned(work, display);
@@ -371,6 +378,7 @@ internal static class SevenZipScan
       uint count = session.Count;
       uint? cabinet = null;
       long cabinetSize = 0;
+      string cabinetName = "";
       for (uint index = 0; index < count; index++)
       {
         ArchiveItem candidate = session.GetItem(index);
@@ -385,6 +393,8 @@ internal static class SevenZipScan
           continue;
         }
 
+        cabinetName = name;
+
         if (candidate.IsEncrypted)
         {
           throw new InvalidOperationException("This archive is encrypted. SixPack cannot read it.");
@@ -398,7 +408,11 @@ internal static class SevenZipScan
       if (cabinet is null)
       {
         session.Dispose();
-        SubmitOwned(work, display);
+        if (!work.ContainerHashed)
+        {
+          SubmitOwned(work, display);
+        }
+
         return;
       }
 
@@ -406,7 +420,7 @@ internal static class SevenZipScan
       try
       {
         Capture capture = Capture.Create(this, cabinetSize, "nested.cab");
-        OpenSink opened = new(new StreamOut(capture), () => capture.CommitCabinet(this, work, display, cabinetSize), capture.Abort);
+        OpenSink opened = new(new StreamOut(capture), () => capture.CommitCabinet(this, work, display, cabinetName, cabinetSize), capture.Abort);
         session.Extract([cabinet.Value], (_, _) =>
         {
           sink.Commit();
@@ -597,6 +611,22 @@ internal static class SevenZipScan
       }
     }
 
+    private void CollectStream(SourceFile file, Stream stream)
+    {
+      int count = Interlocked.Increment(ref _leafCount);
+      if (count > MaxLeafFiles)
+      {
+        throw new InvalidOperationException($"This source expanded into more than {MaxLeafFiles:N0} files, so SixPack stopped.");
+      }
+
+      Notice(file, SourceReadNotice.File);
+      T value = _read(file, stream);
+      lock (_callbackLock)
+      {
+        _collect(file, value);
+      }
+    }
+
     private void ThrowIfStopped()
     {
       if (_error is not null || Volatile.Read(ref _stop))
@@ -760,6 +790,8 @@ internal static class SevenZipScan
       public int Depth { get; set; }
 
       public bool TopLevel { get; set; }
+
+      public bool ContainerHashed { get; set; }
 
       public bool Notify { get; set; }
 
@@ -1163,12 +1195,14 @@ internal static class SevenZipScan
 
       public void CommitArchive(Scan<T> scan, SourceFile file, int depth)
       {
+        HashContainer(scan, file);
         ArchiveWork nested = new()
         {
           Prefix = file.RelativePath,
           Depth = depth,
           Notify = true,
           Size = file.Size,
+          ContainerHashed = true,
           Formats = ArchiveFormats.ForExtension(Path.GetExtension(file.RelativePath)),
           ReleaseReserved = scan.ReleaseNested,
         };
@@ -1176,13 +1210,45 @@ internal static class SevenZipScan
         scan.AddArchive(nested);
       }
 
-      public void CommitCabinet(Scan<T> scan, ArchiveWork exe, string display, long size)
+      private void HashContainer(Scan<T> scan, SourceFile file)
       {
+        if (_inner is null)
+        {
+          return;
+        }
+
+        _inner.Flush();
+        using (Stream copy = CopyContainer())
+        {
+          scan.CollectStream(file, copy);
+        }
+
+        if (_inner is MemoryStream memory)
+        {
+          memory.Position = 0;
+        }
+      }
+
+      private Stream CopyContainer()
+      {
+        if (_inner is MemoryStream memory)
+        {
+          return new MemoryStream(memory.ToArray(), writable: false);
+        }
+
+        return new FileStream(_diskPath!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, SegmentBytes, FileOptions.SequentialScan);
+      }
+
+      public void CommitCabinet(Scan<T> scan, ArchiveWork exe, string display, string entryName, long size)
+      {
+        string relative = display.Length == 0 ? entryName : display + "/" + entryName;
+        HashContainer(scan, new SourceFile(relative, size));
         ArchiveWork nested = new()
         {
           Prefix = display,
           Depth = exe.Depth + 1,
           Size = size,
+          ContainerHashed = true,
           Formats = [ArchiveFormats.Cab],
           ReleaseReserved = scan.ReleaseNested,
         };

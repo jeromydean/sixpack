@@ -346,17 +346,17 @@ public class CoreTests
       }
 
       SevenZipSourceOpener opener = new(inlineLimitBytes: 0);
-      int seen = 0;
+      Dictionary<string, string> seen = new(StringComparer.OrdinalIgnoreCase);
       opener.ReadEach(zipPath, (file, stream) =>
       {
-        seen++;
-        Assert.Equal("outer.zip/inner.zip/hello.txt", file.RelativePath);
         using (StreamReader reader = new(stream))
         {
-          Assert.Equal("abc", reader.ReadToEnd());
+          seen.Add(file.RelativePath, reader.ReadToEnd());
         }
       });
-      Assert.Equal(1, seen);
+      Assert.Contains("outer.zip/inner.zip", seen.Keys);
+      Assert.Equal("abc", seen["outer.zip/inner.zip/hello.txt"]);
+      Assert.Equal(2, seen.Count);
       AssertScratchIsClear();
     }
     finally
@@ -413,7 +413,7 @@ public class CoreTests
       MatchService match = new(new SevenZipSourceOpener(), new Sha256FileHasher(), inventory);
       MatchResult result = match.Match([root]);
       Assert.Equal(1, result.FoundRequiredCount);
-      Assert.DoesNotContain(result.Unexpected, path => path.Equals("hello.cab", StringComparison.OrdinalIgnoreCase));
+      Assert.Contains(result.Unexpected, path => path.Equals("hello.cab", StringComparison.OrdinalIgnoreCase));
       AssertScratchIsClear();
     }
     finally
@@ -496,19 +496,31 @@ public class CoreTests
       stream.CopyTo(Stream.Null);
     });
     Assert.Contains(exeFiles, path => path.EndsWith("sp698ent.inf", StringComparison.OrdinalIgnoreCase));
+    Assert.Contains(exeFiles, path => path.EndsWith("RCDATA/CABINET", StringComparison.OrdinalIgnoreCase));
     Assert.DoesNotContain(exeFiles, path => path.EndsWith(".text", StringComparison.OrdinalIgnoreCase));
     AssertScratchIsClear();
 
     HashSet<string> msiFiles = [];
+    Sha256FileHasher hasher = new();
+    string adoCabinet = "";
     opener.ReadEach(msi, (file, stream) =>
     {
       msiFiles.Add(file.RelativePath);
-      stream.CopyTo(Stream.Null);
+      if (file.RelativePath.EndsWith("MSAdoDc.cab", StringComparison.OrdinalIgnoreCase))
+      {
+        adoCabinet = hasher.Hash(stream);
+      }
+      else
+      {
+        stream.CopyTo(Stream.Null);
+      }
     });
+    Assert.Equal("d61435663acd8ccb641de8fb8735a7778de5c3102904ec5ac03f0b1432dee14d", adoCabinet);
     Assert.Contains(msiFiles, path => path.Contains("product.cab/", StringComparison.OrdinalIgnoreCase)
       && path.EndsWith("MSWINSCK.ocx", StringComparison.OrdinalIgnoreCase));
+    Assert.Contains(msiFiles, path => path.EndsWith("MSAdoDc.cab", StringComparison.OrdinalIgnoreCase));
+    Assert.Contains(msiFiles, path => path.EndsWith("MSWINSCK.cab", StringComparison.OrdinalIgnoreCase));
     Assert.DoesNotContain(msiFiles, path => path.Contains("!File", StringComparison.Ordinal));
-    Assert.DoesNotContain(msiFiles, path => path.EndsWith("MSWINSCK.cab", StringComparison.OrdinalIgnoreCase));
     AssertScratchIsClear();
   }
 
