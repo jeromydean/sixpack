@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SixPack.Core.Certificates;
 using SixPack.Core.Packaging;
+using SixPack.Services;
 
 namespace SixPack.ViewModels;
 
@@ -16,14 +17,16 @@ public partial class BuildViewModel : ViewModelBase
   private readonly ICertificateService _certificates;
   private readonly SourcesViewModel _sources;
   private readonly CertificateViewModel _certificate;
+  private readonly IDialogService _dialogs;
   private readonly List<BuildLogLine> _lines = [];
 
-  public BuildViewModel(IPackageBuilder builder, ICertificateService certificates, SourcesViewModel sources, CertificateViewModel certificate)
+  public BuildViewModel(IPackageBuilder builder, ICertificateService certificates, SourcesViewModel sources, CertificateViewModel certificate, IDialogService dialogs)
   {
     _builder = builder;
     _certificates = certificates;
     _sources = sources;
     _certificate = certificate;
+    _dialogs = dialogs;
     OutputDirectory = Path.Combine(
       Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
       "SixPack",
@@ -154,6 +157,11 @@ public partial class BuildViewModel : ViewModelBase
         return _builder.Build(request, progress);
       });
       AddLog(result.Message, isError: false, headline: true);
+      if (!string.IsNullOrWhiteSpace(result.PackagePath))
+      {
+        bool signed = result.Message.Contains("Signed ", StringComparison.Ordinal);
+        await _dialogs.ShowPackageReadyAsync(result.PackagePath, signed);
+      }
     }
     catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or CryptographicException or ArgumentException)
     {

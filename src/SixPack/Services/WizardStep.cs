@@ -7,5 +7,4 @@ public enum WizardStep
   Match = 2,
   Certificate = 3,
   Build = 4,
-  Install = 5,
 }

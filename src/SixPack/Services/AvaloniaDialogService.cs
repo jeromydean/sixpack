@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using SixPack.Views;
 
 namespace SixPack.Services;
 
@@ -56,6 +57,13 @@ public sealed class AvaloniaDialogService : IDialogService
         FileTypeChoices = ToFileTypes([type]),
       });
     return file?.TryGetLocalPath();
+  }
+
+  public async Task ShowPackageReadyAsync(string packagePath, bool signed)
+  {
+    PackageReadyWindow window = new();
+    window.SetPackage(packagePath, signed);
+    await window.ShowDialog(RequireWindow());
   }
 
   private Window RequireWindow()

@@ -15,15 +15,13 @@ public partial class MainWindowViewModel : ViewModelBase
     SourcesViewModel sources,
     MatchViewModel match,
     CertificateViewModel certificate,
-    BuildViewModel build,
-    InstallViewModel install)
+    BuildViewModel build)
   {
     Welcome = welcome;
     Sources = sources;
     Match = match;
     Certificate = certificate;
     Build = build;
-    Install = install;
     _pages =
     [
       welcome,
@@ -31,7 +29,6 @@ public partial class MainWindowViewModel : ViewModelBase
       match,
       certificate,
       build,
-      install,
     ];
     Steps =
     [
@@ -40,7 +37,6 @@ public partial class MainWindowViewModel : ViewModelBase
       new WizardStepItem(WizardStep.Match, 3, "Match", "#2F8FD6", PackIconMaterialKind.FileSearchOutline, Select),
       new WizardStepItem(WizardStep.Certificate, 4, "Certificate", "#3E9B4F", PackIconMaterialKind.CertificateOutline, Select),
       new WizardStepItem(WizardStep.Build, 5, "Build", "#E8872E", PackIconMaterialKind.PackageVariantClosed, Select),
-      new WizardStepItem(WizardStep.Install, 6, "Install", "#E2B43A", PackIconMaterialKind.Download, Select),
     ];
     navigator.GoToRequested += Select;
     Select(WizardStep.Welcome);
@@ -55,8 +51,6 @@ public partial class MainWindowViewModel : ViewModelBase
   public CertificateViewModel Certificate { get; }
 
   public BuildViewModel Build { get; }
-
-  public InstallViewModel Install { get; }
 
   public IReadOnlyList<WizardStepItem> Steps { get; }
 

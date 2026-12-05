@@ -45,7 +45,7 @@ The package logo is the SixPack suitcase. Each program's Start menu tile and fil
 1. Add the discs, service packs, and any other folders or archives on the Sources step.
 2. Run the match. SixPack compares hashes to the published catalog and lists what is still missing.
 3. Create or open a signing certificate.
-4. Build. A complete match is packed as `VisualStudio6Enterprise.msix` and signed with your PFX.
+4. Build. A complete match is packed as `VisualStudio6Enterprise.msix` and signed with your PFX. SixPack shows the path and can open that folder.
 
 The signed file is written to the output folder, `%LOCALAPPDATA%\SixPack\build` unless you choose another one.
 

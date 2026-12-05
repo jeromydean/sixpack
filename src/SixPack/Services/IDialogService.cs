@@ -9,4 +9,6 @@ public interface IDialogService
   Task<IReadOnlyList<string>> PickFilesAsync(string title, IReadOnlyList<DialogFileType> types);
 
   Task<string?> PickSaveFileAsync(string title, string suggestedName, DialogFileType type);
+
+  Task ShowPackageReadyAsync(string packagePath, bool signed);
 }

@@ -34,7 +34,6 @@ public static class AppServices
     services.AddSingleton<MatchViewModel>();
     services.AddSingleton<CertificateViewModel>();
     services.AddSingleton<BuildViewModel>();
-    services.AddSingleton<InstallViewModel>();
     services.AddSingleton<MainWindowViewModel>();
     return services.BuildServiceProvider();
   }

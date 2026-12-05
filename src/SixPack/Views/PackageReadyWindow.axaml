@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
+        x:Class="SixPack.Views.PackageReadyWindow"
+        Title="Package ready"
+        Width="560"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        Background="{DynamicResource BrushApp}"
+        Foreground="{DynamicResource BrushText}"
+        FontFamily="Inter">
+  <StackPanel Margin="28" Spacing="16">
+    <iconPacks:PackIconMaterial Kind="PackageCheck" Width="32" Height="32" Foreground="{DynamicResource BrushAccent}"/>
+    <TextBlock Text="The MSIX is finished." FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock x:Name="Detail" TextWrapping="Wrap" FontSize="16" LineHeight="24"/>
+    <TextBox x:Name="PathBox" IsReadOnly="True" TextWrapping="Wrap"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+      <Button Classes="quiet" Content="Close" Click="OnClose" IsCancel="True"/>
+      <Button Classes="accent" Content="Open folder" Click="OnOpenFolder"/>
+    </StackPanel>
+  </StackPanel>
+</Window>
