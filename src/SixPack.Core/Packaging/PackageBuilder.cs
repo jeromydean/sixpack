@@ -66,7 +66,7 @@ public sealed class PackageBuilder : IPackageBuilder
     CopySources(layout, request.SourcePaths, work, progress);
     work.Written += CopyWindows(layout, work);
     progress?.Report("Writing the manifest, registry, and tile images.");
-    WritePackageFiles(layout, request);
+    PackageIcons.Result icons = WritePackageFiles(layout, request);
     List<InventoryEntry> missing = MissingRequired(work);
     List<string> manifestGaps = MissingManifestFiles(layout);
     string? package = null;
@@ -83,7 +83,7 @@ public sealed class PackageBuilder : IPackageBuilder
       }
     }
 
-    string message = Describe(layout, package, signed, work.Written, missing, manifestGaps);
+    string message = Describe(layout, package, signed, work.Written, missing, manifestGaps, icons);
     return new PackageBuildResult(layout, package, message, work.Written, missing);
   }
 
@@ -232,7 +232,7 @@ public sealed class PackageBuilder : IPackageBuilder
     return written;
   }
 
-  private static void WritePackageFiles(string layout, PackageBuildRequest request)
+  private static PackageIcons.Result WritePackageFiles(string layout, PackageBuildRequest request)
   {
     string manifestPath = Path.Combine(layout, "AppxManifest.xml");
     using (Stream stream = PackageManifestTemplate.Open())
@@ -250,7 +250,9 @@ public sealed class PackageBuilder : IPackageBuilder
     }
 
     string psfDirectory = request.PsfDirectory ?? Path.Combine(AppContext.BaseDirectory, "psf");
+    PackageIcons.Result icons = PackageIcons.Replace(layout, manifestPath, psfDirectory);
     CopyPsf(psfDirectory, layout);
+    return icons;
   }
 
   private HashedCopy? CopyToSpool(Stream stream, string tempRoot, LayoutWork work)
@@ -531,9 +533,21 @@ public sealed class PackageBuilder : IPackageBuilder
     return (process.ExitCode, outputTask.GetAwaiter().GetResult(), errorTask.GetAwaiter().GetResult());
   }
 
-  private static string Describe(string layout, string? package, bool signed, int written, IReadOnlyList<InventoryEntry> missing, IReadOnlyList<string> manifestGaps)
+  private static string Describe(string layout, string? package, bool signed, int written, IReadOnlyList<InventoryEntry> missing, IReadOnlyList<string> manifestGaps, PackageIcons.Result icons)
   {
     string message = $"Laid out {written:N0} files in {layout}.";
+    if (icons.FromPrograms > 0 && icons.KeptLogo > 0)
+    {
+      message += $" Tile images were taken from the program icons. {icons.KeptLogo:N0} kept the SixPack logo.";
+    }
+    else if (icons.FromPrograms > 0)
+    {
+      message += " Tile images were taken from the program icons.";
+    }
+    else
+    {
+      message += " Tile images use the SixPack logo.";
+    }
     if (missing.Count > 0)
     {
       message += $" {missing.Count:N0} required files are still missing, so the package was not packed.";

@@ -55,6 +55,16 @@ public static class LogoTiles
     }
   }
 
+  internal static byte[] EncodePng(RgbaImage image)
+  {
+    return Encode(image);
+  }
+
+  internal static (int Width, int Height) CanvasSize(string fileName)
+  {
+    return SizeFor(fileName);
+  }
+
   internal static RgbaImage Decode(byte[] png)
   {
     RgbaImage? image = TryDecode(png);
@@ -371,6 +381,39 @@ public static class LogoTiles
           int sourceX = x * Width / width;
           int from = (sourceY * Width + sourceX) * 4;
           int to = (y * width + x) * 4;
+          dest[to] = Pixels[from];
+          dest[to + 1] = Pixels[from + 1];
+          dest[to + 2] = Pixels[from + 2];
+          dest[to + 3] = Pixels[from + 3];
+        }
+      }
+
+      return new RgbaImage(width, height, dest);
+    }
+
+    public RgbaImage Center(int width, int height)
+    {
+      byte[] dest = new byte[width * height * 4];
+      int originX = (width - Width) / 2;
+      int originY = (height - Height) / 2;
+      for (int y = 0; y < Height; y++)
+      {
+        int destY = originY + y;
+        if (destY < 0 || destY >= height)
+        {
+          continue;
+        }
+
+        for (int x = 0; x < Width; x++)
+        {
+          int destX = originX + x;
+          if (destX < 0 || destX >= width)
+          {
+            continue;
+          }
+
+          int from = (y * Width + x) * 4;
+          int to = (destY * width + destX) * 4;
           dest[to] = Pixels[from];
           dest[to + 1] = Pixels[from + 1];
           dest[to + 2] = Pixels[from + 2];

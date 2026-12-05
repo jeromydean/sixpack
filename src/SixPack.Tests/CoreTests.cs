@@ -42,6 +42,237 @@ public class CoreTests
   }
 
   [Fact]
+  public void Program_icon_round_trips_through_a_pe_resource()
+  {
+    byte[] dib =
+    [
+      40, 0, 0, 0,
+      2, 0, 0, 0,
+      4, 0, 0, 0,
+      1, 0, 4, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      2, 0, 0, 0,
+      0, 0, 0, 0,
+      255, 0, 0, 0,
+      0, 0, 255, 0,
+      0x01, 0, 0, 0,
+      0x11, 0, 0, 0,
+      0x00, 0, 0, 0,
+      0x80, 0, 0, 0,
+    ];
+    LogoTiles.RgbaImage image = PeIcons.DecodeDib(dib, 2, 2)!;
+    Assert.Equal(2, image.Width);
+    Assert.Equal(0, image.Pixels[3]);
+    Assert.Equal(255, image.Pixels[4]);
+    Assert.Equal(255, image.Pixels[7]);
+
+    string path = Path.Combine(Path.GetTempPath(), "sixpack-icon-" + Guid.NewGuid().ToString("n") + ".exe");
+    try
+    {
+      File.WriteAllBytes(path, IconExecutable());
+      IReadOnlyList<PeIcons.Group> groups = PeIcons.Read(path);
+      Assert.Single(groups);
+      Assert.Equal(7, groups[0].Id);
+      Assert.Equal(255, groups[0].Images[0].Pixels[0]);
+      Assert.Equal(0, groups[0].Images[0].Pixels[1]);
+      Assert.Equal(0, groups[0].Images[0].Pixels[2]);
+      Assert.Equal(255, groups[0].Images[0].Pixels[3]);
+    }
+    finally
+    {
+      if (File.Exists(path))
+      {
+        File.Delete(path);
+      }
+    }
+  }
+
+  [Fact]
+  public void Hive_file_icons_point_at_the_visual_studio_programs()
+  {
+    string hive = Path.Combine(Path.GetTempPath(), "sixpack-icons-" + Guid.NewGuid().ToString("n") + ".dat");
+    try
+    {
+      using (Stream stream = PackageHiveTemplates.OpenRegistry())
+      using (FileStream output = File.Create(hive))
+      {
+        stream.CopyTo(output);
+      }
+
+      Dictionary<string, HiveFileIcons.RegisteredIcon> icons = HiveFileIcons.Read(hive);
+      Assert.True(icons.TryGetValue("bas", out HiveFileIcons.RegisteredIcon bas));
+      Assert.Contains("VB98", bas.LayoutRelativePath, StringComparison.OrdinalIgnoreCase);
+      Assert.EndsWith("vb6.exe", bas.LayoutRelativePath, StringComparison.OrdinalIgnoreCase);
+      Assert.Equal(8, bas.Selector);
+      Assert.False(bas.ResourceId);
+      Assert.True(icons.TryGetValue("cpp", out HiveFileIcons.RegisteredIcon cpp));
+      Assert.Contains("msdev.exe", cpp.LayoutRelativePath, StringComparison.OrdinalIgnoreCase);
+      Assert.Equal(20209, cpp.Selector);
+      Assert.True(cpp.ResourceId);
+    }
+    finally
+    {
+      if (File.Exists(hive))
+      {
+        File.Delete(hive);
+      }
+    }
+  }
+
+  [Fact]
+  public void Package_icons_use_the_program_icon_and_keep_the_store_logo()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-tiles-" + Guid.NewGuid().ToString("n"));
+    string layout = Path.Combine(root, "layout");
+    string psf = Path.Combine(root, "psf");
+    Directory.CreateDirectory(Path.Combine(layout, "VFS"));
+    Directory.CreateDirectory(psf);
+    try
+    {
+      File.WriteAllBytes(Path.Combine(layout, "VFS", "app.exe"), IconExecutable());
+      File.WriteAllText(Path.Combine(psf, "config.json"), """
+        { "applications": [ { "id": "VBSix", "executable": "VFS\\app.exe" } ] }
+        """);
+      string manifestPath = Path.Combine(layout, "AppxManifest.xml");
+      File.WriteAllText(manifestPath, """
+        <Package>
+          <Properties><Logo>Assets\StoreLogo.png</Logo></Properties>
+          <Applications>
+            <Application Id="VBSix" Executable="PsfLauncher32.exe">
+              <VisualElements Square44x44Logo="Assets\VBSix-Square44x44Logo.png" Square150x150Logo="Assets\VBSix-Square150x150Logo.png">
+                <DefaultTile Wide310x150Logo="Assets\VBSix-Wide310x150Logo.png" />
+              </VisualElements>
+            </Application>
+          </Applications>
+        </Package>
+        """);
+      using (Stream logo = LogoTiles.Open())
+      {
+        LogoTiles.WriteAssets(Path.Combine(layout, "Assets"), logo, ["StoreLogo.png", "VBSix-Square44x44Logo.png", "VBSix-Square150x150Logo.png", "VBSix-Wide310x150Logo.png"]);
+      }
+
+      PackageIcons.Result result = PackageIcons.Replace(layout, manifestPath, psf);
+      Assert.Equal(3, result.FromPrograms);
+      Assert.Equal(0, result.KeptLogo);
+      LogoTiles.RgbaImage tile = LogoTiles.Decode(File.ReadAllBytes(Path.Combine(layout, "Assets", "VBSix-Square44x44Logo.png")));
+      Assert.Equal(44, tile.Width);
+      Assert.Equal(255, tile.Pixels[0]);
+      Assert.Equal(0, tile.Pixels[1]);
+      LogoTiles.RgbaImage wide = LogoTiles.Decode(File.ReadAllBytes(Path.Combine(layout, "Assets", "VBSix-Wide310x150Logo.png")));
+      Assert.Equal(310, wide.Width);
+      Assert.Equal(150, wide.Height);
+      Assert.Equal(0, wide.Pixels[3]);
+      LogoTiles.RgbaImage store = LogoTiles.Decode(File.ReadAllBytes(Path.Combine(layout, "Assets", "StoreLogo.png")));
+      Assert.Equal(50, store.Width);
+      Assert.NotEqual(255, store.Pixels[0]);
+    }
+    finally
+    {
+      if (Directory.Exists(root))
+      {
+        Directory.Delete(root, recursive: true);
+      }
+    }
+  }
+
+  private static byte[] IconExecutable()
+  {
+    byte[] dib = new byte[64];
+    WriteLe(dib, 0, 40, 4);
+    WriteLe(dib, 4, 2, 4);
+    WriteLe(dib, 8, 4, 4);
+    WriteLe(dib, 12, 1, 2);
+    WriteLe(dib, 14, 32, 2);
+    int xor = 40;
+    dib[xor + 8] = 0;
+    dib[xor + 9] = 0;
+    dib[xor + 10] = 255;
+    dib[xor + 11] = 255;
+    dib[xor + 12] = 0;
+    dib[xor + 13] = 0;
+    dib[xor + 14] = 255;
+    dib[xor + 15] = 255;
+
+    byte[] group = new byte[20];
+    WriteLe(group, 2, 1, 2);
+    WriteLe(group, 4, 1, 2);
+    group[6] = 2;
+    group[7] = 2;
+    WriteLe(group, 10, 1, 2);
+    WriteLe(group, 12, 32, 2);
+    WriteLe(group, 14, 64, 4);
+    WriteLe(group, 18, 1, 2);
+
+    byte[] blob = new byte[244];
+    WriteDirectory(blob, 0, 0, 2);
+    WriteEntry(blob, 16, 3, 32, subdirectory: true);
+    WriteEntry(blob, 24, 14, 56, subdirectory: true);
+    WriteDirectory(blob, 32, 0, 1);
+    WriteEntry(blob, 48, 1, 80, subdirectory: true);
+    WriteDirectory(blob, 56, 0, 1);
+    WriteEntry(blob, 72, 7, 104, subdirectory: true);
+    WriteDirectory(blob, 80, 0, 1);
+    WriteEntry(blob, 96, 0x0409, 128, subdirectory: false);
+    WriteDirectory(blob, 104, 0, 1);
+    WriteEntry(blob, 120, 0x0409, 144, subdirectory: false);
+    WriteLe(blob, 128, 0x1000 + 180, 4);
+    WriteLe(blob, 132, dib.Length, 4);
+    WriteLe(blob, 144, 0x1000 + 160, 4);
+    WriteLe(blob, 148, group.Length, 4);
+    group.CopyTo(blob, 160);
+    dib.CopyTo(blob, 180);
+
+    byte[] file = new byte[0x400];
+    file[0] = (byte)'M';
+    file[1] = (byte)'Z';
+    WriteLe(file, 0x3C, 0x80, 4);
+    WriteLe(file, 0x80, 0x00004550, 4);
+    WriteLe(file, 0x84, 0x014C, 2);
+    WriteLe(file, 0x86, 1, 2);
+    WriteLe(file, 0x94, 0xE0, 2);
+    WriteLe(file, 0x98, 0x10B, 2);
+    WriteLe(file, 0xB4, 0x1000, 4);
+    WriteLe(file, 0xB8, 0x200, 4);
+    WriteLe(file, 0xD0, 0x2000, 4);
+    WriteLe(file, 0xD4, 0x200, 4);
+    WriteLe(file, 0xDC, 3, 2);
+    WriteLe(file, 0xF4, 16, 4);
+    WriteLe(file, 0x108, 0x1000, 4);
+    WriteLe(file, 0x10C, blob.Length, 4);
+    byte[] name = System.Text.Encoding.ASCII.GetBytes(".rsrc");
+    name.CopyTo(file, 0x178);
+    WriteLe(file, 0x180, blob.Length, 4);
+    WriteLe(file, 0x184, 0x1000, 4);
+    WriteLe(file, 0x188, 0x200, 4);
+    WriteLe(file, 0x18C, 0x200, 4);
+    blob.CopyTo(file, 0x200);
+    return file;
+  }
+
+  private static void WriteDirectory(byte[] file, int offset, int named, int ids)
+  {
+    WriteLe(file, offset + 12, named, 2);
+    WriteLe(file, offset + 14, ids, 2);
+  }
+
+  private static void WriteEntry(byte[] file, int offset, int id, int target, bool subdirectory)
+  {
+    WriteLe(file, offset, id, 4);
+    WriteLe(file, offset + 4, subdirectory ? target | int.MinValue : target, 4);
+  }
+
+  private static void WriteLe(byte[] file, int offset, int value, int size)
+  {
+    for (int index = 0; index < size; index++)
+    {
+      file[offset + index] = (byte)(value >> (8 * index));
+    }
+  }
+
+  [Fact]
   public void Package_builder_lays_out_a_match_and_skips_packing_when_files_are_missing()
   {
     string source = Path.Combine(Path.GetTempPath(), "sixpack-layout-src-" + Guid.NewGuid().ToString("n"));
