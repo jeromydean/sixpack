@@ -90,7 +90,8 @@ public sealed class PackageBuilder : IPackageBuilder
       }
     }
 
-    string message = Describe(layout, package, signed, work.Written, missing, manifestGaps, icons);
+    bool layoutRemoved = package is not null && File.Exists(package) && RemoveLayout(layout, progress);
+    string message = Describe(layout, package, signed, work.Written, missing, manifestGaps, icons, layoutRemoved);
     return new PackageBuildResult(layout, package, message, work.Written, missing);
   }
 
@@ -505,6 +506,42 @@ public sealed class PackageBuilder : IPackageBuilder
     return package;
   }
 
+  private static bool RemoveLayout(string layout, IProgress<PackageProgress>? progress)
+  {
+    Report(progress, "Removing the layout folder.", headline: true);
+    try
+    {
+      DeleteTree(layout);
+
+      Report(progress, "Removed the layout folder.", headline: true);
+      return true;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+    {
+      Report(progress, $"The layout folder is still at {layout}. {ex.Message}", isError: true, headline: true);
+      return false;
+    }
+  }
+
+  private static void DeleteTree(string path)
+  {
+    DirectoryInfo directory = new(path);
+    if (!directory.Exists)
+    {
+      return;
+    }
+
+    foreach (FileInfo file in directory.EnumerateFiles("*", SearchOption.AllDirectories))
+    {
+      if (file.IsReadOnly)
+      {
+        file.IsReadOnly = false;
+      }
+    }
+
+    directory.Delete(recursive: true);
+  }
+
   private static void Sign(string package, string pfxPath, string? password, IProgress<PackageProgress>? progress)
   {
     string signtool = SdkPackagingTools.SignTool();
@@ -614,9 +651,11 @@ public sealed class PackageBuilder : IPackageBuilder
     progress?.Report(new PackageProgress(text, isError, headline));
   }
 
-  private static string Describe(string layout, string? package, bool signed, int written, IReadOnlyList<InventoryEntry> missing, IReadOnlyList<string> manifestGaps, PackageIcons.Result icons)
+  private static string Describe(string layout, string? package, bool signed, int written, IReadOnlyList<InventoryEntry> missing, IReadOnlyList<string> manifestGaps, PackageIcons.Result icons, bool layoutRemoved)
   {
-    string message = $"Laid out {written:N0} files in {layout}.";
+    string message = layoutRemoved
+      ? $"Laid out {written:N0} files."
+      : $"Laid out {written:N0} files in {layout}.";
     if (icons.FromPrograms > 0 && icons.KeptLogo > 0)
     {
       message += $" Tile images were taken from the program icons. {icons.KeptLogo:N0} kept the SixPack logo.";
@@ -645,6 +684,11 @@ public sealed class PackageBuilder : IPackageBuilder
     else if (package is not null)
     {
       message += $" Packed {package}. Add a certificate to sign it.";
+    }
+
+    if (layoutRemoved)
+    {
+      message += " Removed the layout folder.";
     }
 
     return message;
