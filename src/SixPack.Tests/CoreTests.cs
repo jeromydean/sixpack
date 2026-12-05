@@ -23,6 +23,15 @@ public class CoreTests
       && entry.Sha256 == "bda8885d80f2edf5c4cbfe05d1a110877e26904d131a980bdbaf0010978b2ffa"
       && entry.Size == 6186
       && entry.Required);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/DEVRES.PKG"
+      && entry.Sha256 == "6db41377057bcd3544b7a42a0ca38cacd9d491dd6dc1ad3670aa489f31a9a2ca"
+      && entry.Size == 1544244);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/DEVCPP.PKG"
+      && entry.Sha256 == "b96287b11e332ec54d7aab00fff51cfecac31de38ab61ce453fa9065d2f29443"
+      && entry.Size == 589890);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/DEVENT.PKG"
+      && entry.Sha256 == "dd56187786e79b70066887cc3a396321e1f71ced25e58f57ebf41293ea7276b9"
+      && entry.Size == 90164);
     Assert.Contains(inventory.Entries, entry => entry.RelativePath.StartsWith("Common Programs/", StringComparison.Ordinal) && !entry.Required);
     Assert.Contains(inventory.Entries, entry => EmptyFiles.CanCreate(entry) && entry.Required);
     Assert.All(inventory.Entries.Where(entry => entry.Size == 0), entry => Assert.True(EmptyFiles.CanCreate(entry)));
