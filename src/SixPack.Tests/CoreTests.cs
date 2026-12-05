@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Xml.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -30,6 +31,76 @@ public class CoreTests
     Assert.Equal(31, document.Descendants().Count(element => element.Name.LocalName == "Application"));
     Assert.DoesNotContain("desktop-osft8tg", document.ToString(), StringComparison.OrdinalIgnoreCase);
     Assert.DoesNotContain("Skipped", document.ToString(), StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void Package_hive_templates_omit_the_capture_machine()
+  {
+    AssertHive(PackageHiveTemplates.OpenRegistry(), "DevStudio");
+    AssertHive(PackageHiveTemplates.OpenUser(), "DevStudio");
+    AssertHive(PackageHiveTemplates.OpenUserClasses(), "Office.SharedMemory.1");
+  }
+
+  private static void AssertHive(Stream stream, string requiredAscii)
+  {
+    using (stream)
+    {
+      using MemoryStream copy = new MemoryStream();
+      stream.CopyTo(copy);
+      byte[] data = copy.ToArray();
+      Assert.True(data.Length > 8);
+      Assert.Equal((byte)'r', data[0]);
+      Assert.Equal((byte)'e', data[1]);
+      Assert.Equal((byte)'g', data[2]);
+      Assert.Equal((byte)'f', data[3]);
+      Assert.True(IndexOf(data, Encoding.ASCII.GetBytes(requiredAscii)) >= 0);
+      string[] absent = new[]
+      {
+        "DESKTOP-",
+        "OSFT8TG",
+        "4C6D663",
+        "msixPackaging",
+        "C:\\Users",
+        "S-1-5-21-",
+        "OneDrive",
+        "FileSync",
+        "FileCoAuth",
+        "msjava",
+        "DesktopAppInstaller",
+        "50021335501584520862",
+        "servicepacks",
+        "EdgeMUID",
+        "BagMRU"
+      };
+      foreach (string needle in absent)
+      {
+        Assert.Equal(-1, IndexOf(data, Encoding.Unicode.GetBytes(needle)));
+        Assert.Equal(-1, IndexOf(data, Encoding.ASCII.GetBytes(needle)));
+      }
+    }
+  }
+
+  private static int IndexOf(byte[] data, byte[] pattern)
+  {
+    for (int i = 0; i <= data.Length - pattern.Length; i++)
+    {
+      bool match = true;
+      for (int j = 0; j < pattern.Length; j++)
+      {
+        if (data[i + j] != pattern[j])
+        {
+          match = false;
+          break;
+        }
+      }
+
+      if (match)
+      {
+        return i;
+      }
+    }
+
+    return -1;
   }
 
   [Fact]

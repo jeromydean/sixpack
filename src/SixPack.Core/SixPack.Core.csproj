@@ -9,6 +9,9 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\catalog\inventory.json" LogicalName="SixPack.Core.Inventory.inventory.json" />
     <EmbeddedResource Include="..\..\catalog\AppxManifest.xml" LogicalName="SixPack.Core.Catalog.AppxManifest.xml" />
+    <EmbeddedResource Include="..\..\catalog\Registry.dat" LogicalName="SixPack.Core.Catalog.Registry.dat" />
+    <EmbeddedResource Include="..\..\catalog\User.dat" LogicalName="SixPack.Core.Catalog.User.dat" />
+    <EmbeddedResource Include="..\..\catalog\UserClasses.dat" LogicalName="SixPack.Core.Catalog.UserClasses.dat" />
     <InternalsVisibleTo Include="SixPack.Tests" />
   </ItemGroup>
 
