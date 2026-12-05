@@ -32,6 +32,9 @@ public class CoreTests
     Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/IDE/DEVENT.PKG"
       && entry.Sha256 == "dd56187786e79b70066887cc3a396321e1f71ced25e58f57ebf41293ea7276b9"
       && entry.Size == 90164);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "SystemX86/MSVBVM60.DLL"
+      && entry.Sha256 == "898288bd3b21d0e7d5f406df2e0b69a5bbfa4f241baf29a2cdf8a3cf4d4619f2"
+      && entry.Size == 1436032);
     Assert.Contains(inventory.Entries, entry => entry.RelativePath.StartsWith("Common Programs/", StringComparison.Ordinal) && !entry.Required);
     Assert.Contains(inventory.Entries, entry => EmptyFiles.CanCreate(entry) && entry.Required);
     Assert.All(inventory.Entries.Where(entry => entry.Size == 0), entry => Assert.True(EmptyFiles.CanCreate(entry)));
@@ -50,6 +53,10 @@ public class CoreTests
     string control = MissingFileGuide.WhereToLook("SystemX86/mscomctl.OCX");
     Assert.Contains("KB3096896", control, StringComparison.Ordinal);
     Assert.Contains("VB60SP6-KB3096896-x86-ENU.msi", control, StringComparison.Ordinal);
+
+    string runtime = MissingFileGuide.WhereToLook("SystemX86/MSVBVM60.DLL");
+    Assert.Contains("SysWOW64", runtime, StringComparison.Ordinal);
+    Assert.Contains("6.00.9848", runtime, StringComparison.Ordinal);
 
     string header = MissingFileGuide.WhereToLook("ProgramFilesX86/Microsoft Visual Studio/VB98/VB6.EXE");
     Assert.Contains("vs6sp5.exe", header, StringComparison.Ordinal);
@@ -138,6 +145,41 @@ public class CoreTests
       Assert.Contains(result.Missing, entry => entry.RelativePath == "VB98/readme.txt");
       Assert.Empty(result.Unexpected);
       Assert.Contains("zero-length", result.Message, StringComparison.Ordinal);
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
+  public void Match_counts_a_system_file_windows_already_has()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-windows-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    try
+    {
+      string runtime = Path.Combine(root, "MSVBVM60.DLL");
+      File.WriteAllText(runtime, "windows-runtime");
+      string other = Path.Combine(root, "TLBINF32.DLL");
+      File.WriteAllText(other, "different");
+      Sha256FileHasher hasher = new();
+      string runtimeHash = hasher.Hash(new MemoryStream("windows-runtime"u8.ToArray()));
+      string catalogHash = hasher.Hash(new MemoryStream("catalog-runtime"u8.ToArray()));
+      MemoryInventory inventory = new(
+      [
+        new InventoryEntry("SystemX86/MSVBVM60.DLL", runtimeHash, new FileInfo(runtime).Length, true),
+        new InventoryEntry("SystemX86/TLBINF32.DLL", catalogHash, new FileInfo(other).Length, true),
+        new InventoryEntry("Common/VSS/data/names.dat", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 4, true),
+      ]);
+      MatchService match = new(new UnusedOpener(), hasher, inventory, new FixedWindowsFiles(root));
+      MatchResult result = match.Match([]);
+      Assert.Equal(1, result.FoundRequiredCount);
+      Assert.DoesNotContain(result.Missing, entry => entry.RelativePath == "SystemX86/MSVBVM60.DLL");
+      Assert.Contains(result.Missing, entry => entry.RelativePath == "SystemX86/TLBINF32.DLL");
+      Assert.Contains(result.Missing, entry => entry.RelativePath == "Common/VSS/data/names.dat");
+      Assert.Empty(result.Unexpected);
+      Assert.Contains("Windows already has 1 matching file", result.Message, StringComparison.Ordinal);
     }
     finally
     {
@@ -1136,6 +1178,26 @@ public class CoreTests
     }
 
     Assert.Empty(Directory.EnumerateFileSystemEntries(mine));
+  }
+
+  private sealed class FixedWindowsFiles : InstalledWindowsFiles
+  {
+    private readonly string _directory;
+
+    public FixedWindowsFiles(string directory)
+    {
+      _directory = directory;
+    }
+
+    public override IEnumerable<string> Candidates(string relativePath)
+    {
+      if (!relativePath.StartsWith("SystemX86/", StringComparison.OrdinalIgnoreCase))
+      {
+        yield break;
+      }
+
+      yield return Path.Combine(_directory, Path.GetFileName(relativePath));
+    }
   }
 
   private sealed class CountingOpener : ISourceOpener

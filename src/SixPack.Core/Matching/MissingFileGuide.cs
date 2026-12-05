@@ -39,6 +39,11 @@ public static class MissingFileGuide
       return "KB 837910, inside VB6MouseWheel.exe (also called \"VB6 Mouse Wheel.exe\"). Microsoft removed this download; search that file name.";
     }
 
+    if (name.Equals("MSVBVM60.DLL", StringComparison.OrdinalIgnoreCase))
+    {
+      return "Windows already includes this runtime as C:\\Windows\\SysWOW64\\MSVBVM60.DLL, version 6.00.9848. SixPack counts that copy when the SHA-256 matches. Service Pack 6 ships older build 6.0.97.82, which does not match.";
+    }
+
     if (relativePath.StartsWith("SystemX86/", StringComparison.OrdinalIgnoreCase)
       && (name.Equals("mscomctl.ocx", StringComparison.OrdinalIgnoreCase) || name.Equals("comctl32.ocx", StringComparison.OrdinalIgnoreCase)))
     {

@@ -11,15 +11,22 @@ public sealed class MatchService : IMatchService
   private readonly ISourceOpener _sources;
   private readonly IFileHasher _hasher;
   private readonly IInventory _inventory;
+  private readonly InstalledWindowsFiles _windows;
   private readonly Dictionary<string, SourceMemory> _memory = new(StringComparer.OrdinalIgnoreCase);
   private readonly object _memoryGate = new();
   private int _memoryGeneration;
 
   public MatchService(ISourceOpener sources, IFileHasher hasher, IInventory inventory)
+    : this(sources, hasher, inventory, new InstalledWindowsFiles())
+  {
+  }
+
+  internal MatchService(ISourceOpener sources, IFileHasher hasher, IInventory inventory, InstalledWindowsFiles windows)
   {
     _sources = sources;
     _hasher = hasher;
     _inventory = inventory;
+    _windows = windows;
   }
 
   public event EventHandler? RememberedCleared;
@@ -118,6 +125,7 @@ public sealed class MatchService : IMatchService
       }
     }
 
+    int creditedWindows = CreditInstalledWindows();
     List<InventoryEntry> missing = [];
     foreach (Queue<InventoryEntry> queue in remaining.Values)
     {
@@ -138,6 +146,11 @@ public sealed class MatchService : IMatchService
       message += $" SixPack creates {createdEmpty:N0} zero-length file{(createdEmpty == 1 ? "" : "s")} instead of searching your sources for them.";
     }
 
+    if (creditedWindows > 0)
+    {
+      message += $" Windows already has {creditedWindows:N0} matching file{(creditedWindows == 1 ? "" : "s")}.";
+    }
+
     return new MatchResult(
       InventoryPublished: true,
       Message: message,
@@ -147,6 +160,55 @@ public sealed class MatchService : IMatchService
       Found: found,
       Missing: missingRequired,
       Unexpected: unexpected);
+
+    int CreditInstalledWindows()
+    {
+      List<InventoryEntry> waiting = [];
+      foreach (Queue<InventoryEntry> queue in remaining.Values)
+      {
+        waiting.AddRange(queue);
+      }
+
+      HashSet<string> hashed = new(StringComparer.OrdinalIgnoreCase);
+      int credited = 0;
+      foreach (InventoryEntry entry in waiting)
+      {
+        foreach (string candidate in _windows.Candidates(entry.RelativePath))
+        {
+          if (!File.Exists(candidate))
+          {
+            continue;
+          }
+
+          FileInfo info = new(candidate);
+          if (info.Length != entry.Size || !hashed.Add(candidate))
+          {
+            continue;
+          }
+
+          string hash;
+          try
+          {
+            using (FileStream stream = File.OpenRead(candidate))
+            {
+              hash = _hasher.Hash(stream);
+            }
+          }
+          catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+          {
+            continue;
+          }
+
+          if (remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue) && queue.Count > 0)
+          {
+            Note(candidate, hash);
+            credited++;
+          }
+        }
+      }
+
+      return credited;
+    }
 
     void ReadSource(PendingSource source)
     {
