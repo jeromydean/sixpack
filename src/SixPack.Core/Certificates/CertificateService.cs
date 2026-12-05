@@ -14,15 +14,38 @@ public sealed class CertificateService : ICertificateService
 
   public bool IsValidSubject(string subject)
   {
-    return !string.IsNullOrWhiteSpace(subject) && SubjectPattern.IsMatch(subject);
+    return TryEnsureCommonName(subject, out _);
+  }
+
+  internal static bool TryEnsureCommonName(string subject, out string distinguishedName)
+  {
+    distinguishedName = "";
+    if (string.IsNullOrWhiteSpace(subject))
+    {
+      return false;
+    }
+
+    string trimmed = subject.Trim();
+    if (SubjectPattern.IsMatch(trimmed))
+    {
+      distinguishedName = trimmed;
+      return true;
+    }
+
+    if (trimmed.Contains('='))
+    {
+      return false;
+    }
+
+    distinguishedName = "CN=" + QuoteCommonName(trimmed);
+    return true;
   }
 
   public CertificateInfo Create(NewCertificateRequest request)
   {
-    if (!IsValidSubject(request.Subject))
+    if (!TryEnsureCommonName(request.Subject, out string distinguishedName))
     {
-      throw new InvalidOperationException(
-        "Subject must contain a CN= name so it can be used as an MSIX Publisher. Example: CN=SixPack");
+      throw new InvalidOperationException("Enter a name for the certificate. SixPack uses it as the package publisher.");
     }
 
     string pfxPath = Path.GetFullPath(request.PfxPath.Trim());
@@ -59,7 +82,7 @@ public sealed class CertificateService : ICertificateService
     using (RSA rsa = RSA.Create(2048))
     {
       CertificateRequest certificateRequest = new(
-        request.Subject.Trim(),
+        distinguishedName,
         rsa,
         HashAlgorithmName.SHA256,
         RSASignaturePadding.Pkcs1);
@@ -187,6 +210,16 @@ public sealed class CertificateService : ICertificateService
         }
       }
     }
+  }
+
+  private static string QuoteCommonName(string name)
+  {
+    if (name.IndexOfAny([',', '+', '<', '>', '#', ';', '"', '\\']) < 0)
+    {
+      return name;
+    }
+
+    return "\"" + name.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
   }
 
   private static string CreatePassword()

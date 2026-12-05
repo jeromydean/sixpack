@@ -45,7 +45,7 @@ public partial class CertificateViewModel : ViewModelBase
   private bool _replaceExisting;
 
   [ObservableProperty]
-  private string _status = "The subject needs a CN= name. That string is the package publisher.";
+  private string _status = "Enter a name for the subject. SixPack uses it as the package publisher.";
 
   [ObservableProperty]
   private string _thumbprint = "";

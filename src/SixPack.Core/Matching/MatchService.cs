@@ -90,7 +90,6 @@ public sealed class MatchService : IMatchService
     }
 
     DropRemovedSources(sourcePaths);
-    List<string> unexpected = [];
     int completed = 0;
     long lastReport = 0;
     object gate = new();
@@ -182,8 +181,7 @@ public sealed class MatchService : IMatchService
       RequiredCount: requiredCount,
       FoundRequiredCount: foundRequiredCount,
       Found: found,
-      Missing: missingRequired,
-      Unexpected: unexpected);
+      Missing: missingRequired);
 
     int CreditInstalledWindows()
     {
@@ -225,7 +223,7 @@ public sealed class MatchService : IMatchService
 
           if (remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue) && queue.Count > 0)
           {
-            Note(candidate, hash);
+            Note(hash);
             credited++;
           }
         }
@@ -310,7 +308,7 @@ public sealed class MatchService : IMatchService
         lock (gate)
         {
           observed.Add(new ObservedFile(file.RelativePath, hash));
-          Note(file.RelativePath, hash);
+          Note(hash);
           completed++;
           Report(file.RelativePath, force: false);
         }
@@ -333,7 +331,7 @@ public sealed class MatchService : IMatchService
         cancellationToken.ThrowIfCancellationRequested();
         lock (gate)
         {
-          Note(file.RelativePath, file.Sha256);
+          Note(file.Sha256);
         }
       }
 
@@ -343,7 +341,7 @@ public sealed class MatchService : IMatchService
       }
     }
 
-    void Note(string relativePath, string hash)
+    void Note(string hash)
     {
       if (EmptyFiles.IsEmptyHash(hash) || CreatedFiles.IsCreatedHash(hash))
       {
@@ -352,7 +350,6 @@ public sealed class MatchService : IMatchService
 
       if (!remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue))
       {
-        unexpected.Add(relativePath);
         return;
       }
 

@@ -9,8 +9,7 @@ public sealed record MatchResult(
   int RequiredCount,
   int FoundRequiredCount,
   IReadOnlyList<InventoryEntry> Found,
-  IReadOnlyList<InventoryEntry> Missing,
-  IReadOnlyList<string> Unexpected)
+  IReadOnlyList<InventoryEntry> Missing)
 {
   public static MatchResult Unpublished(int sourceCount)
   {
@@ -21,8 +20,7 @@ public sealed record MatchResult(
       RequiredCount: 0,
       FoundRequiredCount: 0,
       Found: [],
-      Missing: [],
-      Unexpected: []);
+      Missing: []);
   }
 }
 

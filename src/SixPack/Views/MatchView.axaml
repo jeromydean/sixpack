@@ -99,11 +99,6 @@
         </Grid>
         <TextBlock Text="{Binding ExportStatus}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource BrushHighlight}" IsVisible="{Binding ExportStatus, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
         <ListBox ItemsSource="{Binding Missing}" MaxHeight="240"/>
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-          <iconPacks:PackIconMaterial Kind="InformationOutline" Width="16" Height="16" Foreground="{DynamicResource BrushMuted}" VerticalAlignment="Center"/>
-          <TextBlock Text="{Binding Unexpected.Count, StringFormat='Not in the inventory ({0:N0})'}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-        </StackPanel>
-        <ListBox ItemsSource="{Binding Unexpected}" MaxHeight="160"/>
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

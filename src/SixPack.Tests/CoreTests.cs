@@ -162,7 +162,6 @@ public class CoreTests
       Assert.True(result.InventoryPublished);
       Assert.Equal(1, result.FoundRequiredCount);
       Assert.Contains(result.Missing, entry => entry.RelativePath == "missing.txt");
-      Assert.Contains("extra.txt", result.Unexpected);
     }
     finally
     {
@@ -196,7 +195,6 @@ public class CoreTests
       Assert.Equal(2, result.FoundRequiredCount);
       Assert.DoesNotContain(result.Missing, entry => entry.Size == 0);
       Assert.Contains(result.Missing, entry => entry.RelativePath == "VB98/readme.txt");
-      Assert.Empty(result.Unexpected);
       Assert.Contains("zero-length", result.Message, StringComparison.Ordinal);
     }
     finally
@@ -249,7 +247,6 @@ public class CoreTests
     Assert.Equal(CreatedFiles.Files.Count, result.FoundRequiredCount);
     Assert.Contains(result.Found, entry => entry.RelativePath == "Common AppData/Microsoft/Machine Debug Manager/mdm.ini");
     Assert.Contains(result.Missing, entry => entry.RelativePath == "Common/VSS/data/names.dat");
-    Assert.Empty(result.Unexpected);
     Assert.Contains($"writes {CreatedFiles.Files.Count} files", result.Message, StringComparison.Ordinal);
   }
 
@@ -301,7 +298,6 @@ public class CoreTests
       Assert.DoesNotContain(result.Missing, entry => entry.RelativePath.EndsWith("comctl32.dll", StringComparison.OrdinalIgnoreCase));
       Assert.Contains(result.Missing, entry => entry.RelativePath == "SystemX86/TLBINF32.DLL");
       Assert.Contains(result.Missing, entry => entry.RelativePath == "Common/VSS/data/names.dat");
-      Assert.Empty(result.Unexpected);
       Assert.Contains("Windows already has 2 matching files", result.Message, StringComparison.Ordinal);
     }
     finally
@@ -334,7 +330,6 @@ public class CoreTests
       Assert.DoesNotContain(result.Missing, entry => entry.RelativePath.EndsWith("comdlg32.dll", StringComparison.OrdinalIgnoreCase));
       Assert.Contains(result.Missing, entry => entry.RelativePath == "SystemX86/MSVBVM60.DLL");
       Assert.Contains(result.Missing, entry => entry.RelativePath == "Common/VSS/data/names.dat");
-      Assert.Empty(result.Unexpected);
       Assert.Contains("Windows supplies 2 control backups from SysWOW64", result.Message, StringComparison.Ordinal);
     }
     finally
@@ -365,8 +360,6 @@ public class CoreTests
       MatchResult result = match.Match([root]);
       Assert.Equal(3, result.FoundRequiredCount);
       Assert.Empty(result.Missing);
-      Assert.Contains("extra.txt", result.Unexpected);
-      Assert.DoesNotContain(result.Unexpected, path => path.Contains("MSPDB60", StringComparison.OrdinalIgnoreCase));
     }
     finally
     {
@@ -407,7 +400,7 @@ public class CoreTests
       MatchService match = new(new SevenZipSourceOpener(), hasher, inventory);
       MatchResult result = match.Match([first, second]);
       Assert.Equal(2, result.FoundRequiredCount);
-      Assert.Empty(result.Unexpected);
+      Assert.Empty(result.Missing);
     }
     finally
     {
@@ -474,8 +467,23 @@ public class CoreTests
     try
     {
       CertificateService service = new();
-      Assert.False(service.IsValidSubject("SixPack"));
-      Assert.Throws<InvalidOperationException>(() => service.Create(new NewCertificateRequest("SixPack", "test", Path.Combine(root, "bad.pfx"), null, false)));
+      Assert.True(service.IsValidSubject("SixPack"));
+      Assert.True(service.IsValidSubject("Your Name"));
+      Assert.True(CertificateService.TryEnsureCommonName("SixPack", out string plain));
+      Assert.Equal("CN=SixPack", plain);
+      Assert.True(CertificateService.TryEnsureCommonName("  Your Name  ", out string spaced));
+      Assert.Equal("CN=Your Name", spaced);
+      Assert.True(CertificateService.TryEnsureCommonName("CN=SixPack Test", out string supplied));
+      Assert.Equal("CN=SixPack Test", supplied);
+      Assert.True(CertificateService.TryEnsureCommonName("Smith, Jane", out string quoted));
+      Assert.Equal("CN=\"Smith, Jane\"", quoted);
+      Assert.False(service.IsValidSubject("  "));
+      Assert.False(service.IsValidSubject("CN="));
+      Assert.False(service.IsValidSubject("O=Contoso"));
+
+      string plainPath = Path.Combine(root, "plain.pfx");
+      CertificateInfo fromName = service.Create(new NewCertificateRequest("SixPack", "test", plainPath, "secret", false));
+      Assert.Contains("CN=SixPack", fromName.Subject, StringComparison.OrdinalIgnoreCase);
 
       string pfxPath = Path.Combine(root, "sixpack.pfx");
       CertificateInfo created = service.Create(new NewCertificateRequest("CN=SixPack Test", "SixPack test", pfxPath, null, false));
@@ -684,7 +692,7 @@ public class CoreTests
       MatchService match = new(new SevenZipSourceOpener(), new Sha256FileHasher(), inventory);
       MatchResult result = match.Match([root]);
       Assert.Equal(1, result.FoundRequiredCount);
-      Assert.Contains(result.Unexpected, path => path.Equals("hello.cab", StringComparison.OrdinalIgnoreCase));
+      Assert.Empty(result.Missing);
       AssertScratchIsClear();
     }
     finally

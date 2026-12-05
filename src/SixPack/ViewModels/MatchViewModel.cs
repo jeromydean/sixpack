@@ -75,9 +75,6 @@ public partial class MatchViewModel : ViewModelBase
   [ObservableProperty]
   private PackageNoteViewModel? _selectedPackage;
 
-  [ObservableProperty]
-  private IReadOnlyList<string> _unexpected = [];
-
   public IReadOnlyList<PackageNoteViewModel> Packages { get; }
 
   public bool HasMissing => Missing.Count > 0;
@@ -250,7 +247,6 @@ public partial class MatchViewModel : ViewModelBase
     _missingEntries = [];
     Missing = [];
     OnPropertyChanged(nameof(HasMissing));
-    Unexpected = [];
     ExportStatus = "";
     ScanDetail = "";
     CurrentFile = "";
@@ -287,6 +283,5 @@ public partial class MatchViewModel : ViewModelBase
 
     Missing = missing;
     OnPropertyChanged(nameof(HasMissing));
-    Unexpected = result.Unexpected.ToArray();
   }
 }
