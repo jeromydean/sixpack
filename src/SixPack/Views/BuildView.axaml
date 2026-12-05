@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SixPack.ViewModels"
+             x:Class="SixPack.Views.BuildView"
+             x:DataType="vm:BuildViewModel">
+  <StackPanel Spacing="16" MaxWidth="640">
+    <TextBlock Text="BUILD" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushMuted}" LetterSpacing="1.4"/>
+    <TextBlock Text="Pack and sign." FontSize="32" FontWeight="SemiBold"/>
+    <TextBlock TextWrapping="Wrap" FontSize="16" LineHeight="24"
+               Text="This step waits on a published inventory and a complete match. SixPack cannot lay out or sign a package until those exist."/>
+  </StackPanel>
+</UserControl>

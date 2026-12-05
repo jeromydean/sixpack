@@ -1,0 +1,27 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SixPack.App"
+             xmlns:local="using:SixPack"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <SolidColorBrush x:Key="BrushApp" Color="#071422"/>
+      <SolidColorBrush x:Key="BrushRail" Color="#0A1930"/>
+      <SolidColorBrush x:Key="BrushCard" Color="#10243F"/>
+      <SolidColorBrush x:Key="BrushLine" Color="#1C3E66"/>
+      <SolidColorBrush x:Key="BrushText" Color="#F2F7FC"/>
+      <SolidColorBrush x:Key="BrushMuted" Color="#93A9C2"/>
+      <SolidColorBrush x:Key="BrushAccent" Color="#3AA0E0"/>
+      <SolidColorBrush x:Key="BrushHighlight" Color="#8BCFF2"/>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.DataTemplates>
+    <local:ViewLocator/>
+  </Application.DataTemplates>
+
+  <Application.Styles>
+    <Fluent2Theme />
+    <StyleInclude Source="avares://SixPack/Styles/Controls.axaml"/>
+  </Application.Styles>
+</Application>

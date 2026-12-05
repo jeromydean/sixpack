@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SixPack.ViewModels"
+             xmlns:conv="using:Avalonia.Data.Converters"
+             x:Class="SixPack.Views.SourcesView"
+             x:DataType="vm:SourcesViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Stretch">
+      <TextBlock Text="SOURCES" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushMuted}" LetterSpacing="1.4"/>
+      <TextBlock Text="Where are the files?" FontSize="32" FontWeight="SemiBold"/>
+      <TextBlock TextWrapping="Wrap" FontSize="16" LineHeight="24"
+                 Text="Add each folder, archive, or ISO. Zip, 7z, ISO, and the other formats 7-Zip can read all count."/>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Add folder" Command="{Binding AddFolderCommand}" Classes="accent"/>
+        <Button Content="Add archive or ISO" Command="{Binding AddArchiveCommand}" Classes="quiet"/>
+      </StackPanel>
+      <TextBlock Text="No sources yet." IsVisible="{Binding !HasSources}" Foreground="{DynamicResource BrushMuted}"/>
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="8"/>
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SourceItemViewModel">
+            <Border Background="{DynamicResource BrushCard}" BorderBrush="{DynamicResource BrushLine}" BorderThickness="1" CornerRadius="10" Padding="14,10">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Grid.Column="0" Background="{DynamicResource BrushRail}" CornerRadius="6" Padding="8,4" Margin="0,0,12,0">
+                  <TextBlock Text="{Binding Format}" FontSize="12" FontWeight="SemiBold"/>
+                </Border>
+                <TextBlock Grid.Column="1" Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
+                <Button Grid.Column="2" Content="Remove" Command="{Binding RemoveCommand}" Classes="quiet" Margin="12,0,0,0"/>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource BrushHighlight}" IsVisible="{Binding Status, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

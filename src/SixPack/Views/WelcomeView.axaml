@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SixPack.ViewModels"
+             x:Class="SixPack.Views.WelcomeView"
+             x:DataType="vm:WelcomeViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="18" MaxWidth="640" HorizontalAlignment="Left">
+      <TextBlock Text="WELCOME" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushMuted}" LetterSpacing="1.4"/>
+      <TextBlock Text="Pack the files you already own." FontSize="32" FontWeight="SemiBold" TextWrapping="Wrap"/>
+      <TextBlock TextWrapping="Wrap" FontSize="16" LineHeight="24" Foreground="{DynamicResource BrushText}"
+                 Text="SixPack builds a sideload MSIX of Visual Studio 6 from files you already have. Point it at a folder, a disc image, or an archive. It hashes what it finds and tells you if anything is still missing."/>
+      <TextBlock TextWrapping="Wrap" FontSize="16" LineHeight="24" Foreground="{DynamicResource BrushMuted}"
+                 Text="SixPack is not Microsoft software. You supply the files. Only files whose hashes match a published inventory are kept."/>
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+        <Ellipse Width="14" Height="14" Fill="#7C5CBF"/>
+        <Ellipse Width="14" Height="14" Fill="#2F8FD6"/>
+        <Ellipse Width="14" Height="14" Fill="#3E9B4F"/>
+        <Ellipse Width="14" Height="14" Fill="#E24B4B"/>
+        <Ellipse Width="14" Height="14" Fill="#E8872E"/>
+        <Ellipse Width="14" Height="14" Fill="#E2B43A"/>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

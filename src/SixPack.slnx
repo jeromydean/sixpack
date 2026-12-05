@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="SixPack.Core/SixPack.Core.csproj" />
+  <Project Path="SixPack.Sources.SevenZip/SixPack.Sources.SevenZip.csproj" />
+  <Project Path="SixPack.Tests/SixPack.Tests.csproj" />
+  <Project Path="SixPack/SixPack.csproj" />
+</Solution>

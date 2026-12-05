@@ -1,0 +1,66 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SixPack.ViewModels"
+        x:Class="SixPack.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="SixPack"
+        Width="1080"
+        Height="720"
+        MinWidth="960"
+        MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BrushApp}"
+        Foreground="{DynamicResource BrushText}"
+        FontFamily="Inter"
+        Icon="avares://SixPack/Assets/logo.png">
+  <Grid ColumnDefinitions="300,*">
+    <Border Grid.Column="0" Background="{DynamicResource BrushRail}" Padding="28,32">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="14">
+          <Image Source="avares://SixPack/Assets/logo.png" Width="72" Height="64" Stretch="Uniform"/>
+          <StackPanel Spacing="4">
+            <TextBlock Text="SixPack" FontSize="28" FontWeight="SemiBold"/>
+            <TextBlock Text="Visual Studio 6, packed." Foreground="{DynamicResource BrushMuted}" TextWrapping="Wrap"/>
+          </StackPanel>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Steps}" Margin="0,36,0,0">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="4"/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:WizardStepItem">
+              <Button Classes="step" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Border Width="28" Height="28" CornerRadius="14" Background="{Binding Accent}">
+                    <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#071422" FontWeight="SemiBold"/>
+                  </Border>
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" FontSize="16"/>
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Column="1" Margin="36">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <TransitioningContentControl Grid.Row="0" Content="{Binding CurrentPage}">
+        <TransitioningContentControl.PageTransition>
+          <CompositePageTransition>
+            <CrossFade Duration="0:0:0.18"/>
+            <PageSlide Duration="0:0:0.22" Orientation="Horizontal"/>
+          </CompositePageTransition>
+        </TransitioningContentControl.PageTransition>
+      </TransitioningContentControl>
+      <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12" Margin="0,20,0,0">
+        <Button Content="Back" Command="{Binding BackCommand}" Classes="quiet" IsVisible="{Binding !IsFirst}"/>
+        <Button Content="Next" Command="{Binding NextCommand}" Classes="accent" IsVisible="{Binding !IsLast}"/>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

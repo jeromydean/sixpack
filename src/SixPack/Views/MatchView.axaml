@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SixPack.ViewModels"
+             xmlns:controls="using:SixPack.Controls"
+             x:Class="SixPack.Views.MatchView"
+             x:DataType="vm:MatchViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="16" MaxWidth="720">
+      <TextBlock Text="MATCH" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushMuted}" LetterSpacing="1.4"/>
+      <TextBlock Text="Compare with the inventory." FontSize="32" FontWeight="SemiBold" TextWrapping="Wrap"/>
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+        <Panel Grid.Column="0" Width="148" Height="148">
+          <controls:MatchRing Width="148" Height="148"
+                              Found="{Binding FoundRequired}"
+                              Total="{Binding RequiredCount}"
+                              TrackBrush="{DynamicResource BrushLine}"
+                              ProgressBrush="{DynamicResource BrushAccent}"/>
+          <TextBlock Text="{Binding RingText}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
+        </Panel>
+        <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="16" LineHeight="24"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Check files" Command="{Binding CheckCommand}" Classes="accent"/>
+            <Button Content="Add another source" Command="{Binding AddSourceCommand}" Classes="quiet"/>
+          </StackPanel>
+          <TextBlock Text="Checking…" IsVisible="{Binding IsBusy}" Foreground="{DynamicResource BrushMuted}"/>
+        </StackPanel>
+      </Grid>
+      <StackPanel Spacing="8" IsVisible="{Binding ShowLists}">
+        <TextBlock Text="Still missing" FontWeight="SemiBold"/>
+        <ItemsControl ItemsSource="{Binding Missing}"/>
+        <TextBlock Text="Not in the inventory" FontWeight="SemiBold" Margin="0,8,0,0"/>
+        <ItemsControl ItemsSource="{Binding Unexpected}"/>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
