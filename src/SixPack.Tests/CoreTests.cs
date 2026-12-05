@@ -55,6 +55,11 @@ public class CoreTests
       && entry.Size == 1068);
     Assert.Contains(inventory.Entries, entry => entry.RelativePath == "Windows/VB.INI" && CreatedFiles.CanCreate(entry));
     Assert.Contains(inventory.Entries, entry => entry.RelativePath == "Windows/mdm.ini" && CreatedFiles.CanCreate(entry));
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/VCVARS32.BAT" && CreatedFiles.CanCreate(entry));
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/Vs6Cmd.cmd" && CreatedFiles.CanCreate(entry));
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/Visual SourceSafe Readme.lnk" && CreatedFiles.CanCreate(entry));
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Web Publish/LOGFILES/CRSWPP.LOG" && EmptyFiles.CanCreate(entry) && entry.Required);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/ddcerr.log" && EmptyFiles.CanCreate(entry) && entry.Required);
     Assert.Contains(inventory.Entries, entry => entry.RelativePath.StartsWith("Common Programs/", StringComparison.Ordinal) && !entry.Required);
     Assert.Contains(inventory.Entries, entry => EmptyFiles.CanCreate(entry) && entry.Required);
     Assert.All(inventory.Entries.Where(entry => entry.Size == 0), entry => Assert.True(EmptyFiles.CanCreate(entry)));
@@ -80,6 +85,12 @@ public class CoreTests
 
     string ini = MissingFileGuide.WhereToLook("Windows/VB.INI");
     Assert.Contains("SixPack writes this file", ini, StringComparison.Ordinal);
+
+    string script = MissingFileGuide.WhereToLook("ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/VCVARS32.BAT");
+    Assert.Contains("SixPack writes this file", script, StringComparison.Ordinal);
+
+    string log = MissingFileGuide.WhereToLook("ProgramFilesX86/Web Publish/LOGFILES/CRSWPP.LOG");
+    Assert.Contains("empty file", log, StringComparison.Ordinal);
 
     string commonControls = MissingFileGuide.WhereToLook("ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VB/Controls/Controls_Backup/comctl32.dll");
     Assert.Contains("Windows 10 21H2", commonControls, StringComparison.Ordinal);
@@ -185,10 +196,25 @@ public class CoreTests
     Sha256FileHasher hasher = new();
     foreach (CreatedFiles.CreatedFile file in CreatedFiles.Files)
     {
-      byte[] bytes = System.Text.Encoding.ASCII.GetBytes(file.Text);
-      Assert.True(file.Size == bytes.Length, file.Name);
-      Assert.True(file.Sha256 == hasher.Hash(new MemoryStream(bytes)), file.Name);
+      Assert.True(file.Size == file.Content.Length, file.Name);
+      Assert.True(file.Sha256 == hasher.Hash(new MemoryStream(file.Content)), file.Name);
+      if (file.Text.Length > 0)
+      {
+        Assert.Equal(file.Text, System.Text.Encoding.ASCII.GetString(file.Content));
+      }
     }
+  }
+
+  [Fact]
+  public void Readme_shortcut_omits_the_packaging_machine()
+  {
+    byte[] bytes = ReadmeShortcut.Create();
+    string ascii = System.Text.Encoding.ASCII.GetString(bytes);
+    Assert.Contains(ReadmeShortcut.Target, ascii, StringComparison.Ordinal);
+    Assert.DoesNotContain("PROGRA~2", ascii, StringComparison.Ordinal);
+    Assert.DoesNotContain("MICROS~2", ascii, StringComparison.Ordinal);
+    Assert.DoesNotContain("desktop-osft8tg", ascii, StringComparison.OrdinalIgnoreCase);
+    Assert.DoesNotContain("S-1-5-21-1678516655-2944898213-524661087-1001", ascii, StringComparison.Ordinal);
   }
 
   [Fact]
@@ -205,11 +231,11 @@ public class CoreTests
     entries.Add(new InventoryEntry("Common/VSS/data/names.dat", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 4, true));
     MatchService match = new(new UnusedOpener(), hasher, new MemoryInventory(entries));
     MatchResult result = match.Match([]);
-    Assert.Equal(5, result.FoundRequiredCount);
+    Assert.Equal(CreatedFiles.Files.Count, result.FoundRequiredCount);
     Assert.Contains(result.Found, entry => entry.RelativePath == "Common AppData/Microsoft/Machine Debug Manager/mdm.ini");
     Assert.Contains(result.Missing, entry => entry.RelativePath == "Common/VSS/data/names.dat");
     Assert.Empty(result.Unexpected);
-    Assert.Contains("writes 5 ini files", result.Message, StringComparison.Ordinal);
+    Assert.Contains($"writes {CreatedFiles.Files.Count} files", result.Message, StringComparison.Ordinal);
   }
 
   [Fact]

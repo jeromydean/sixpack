@@ -11630,8 +11630,8 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/data/ddcerr.log",
-      "sha256": "dbd8c2af40cb6a887df9adea7a0f3cc0e3c75fd85e7366048c2f16e55d892ca9",
-      "size": 198,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
       "required": true
     },
     {
@@ -11972,8 +11972,8 @@
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/Visual SourceSafe Readme.lnk",
-      "sha256": "a77004d730a480a7ffcff674df8616607468a66eb799abec949a2fea9071b732",
-      "size": 993,
+      "sha256": "3409def228df823997ca791ae84be9affbc2b8caf3468ca8c77a82c8abd10038",
+      "size": 236,
       "required": true
     },
     {
@@ -43370,8 +43370,8 @@
     },
     {
       "path": "ProgramFilesX86/Web Publish/LOGFILES/CRSWPP.LOG",
-      "sha256": "56a320a269d4b475427f642c7d113e5a145057716927c3b0c9f99415416f3e05",
-      "size": 101,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
       "required": true
     },
     {

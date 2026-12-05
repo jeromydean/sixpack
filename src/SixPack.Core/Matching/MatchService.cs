@@ -162,7 +162,7 @@ public sealed class MatchService : IMatchService
 
     if (createdSetup > 0)
     {
-      message += $" SixPack writes {createdSetup:N0} ini file{(createdSetup == 1 ? "" : "s")} instead of searching your sources for them.";
+      message += $" SixPack writes {createdSetup:N0} file{(createdSetup == 1 ? "" : "s")} instead of searching your sources for them.";
     }
 
     if (creditedWindows > 0)

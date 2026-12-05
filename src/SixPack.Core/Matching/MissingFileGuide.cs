@@ -44,6 +44,12 @@ public static class MissingFileGuide
       return "SixPack writes this file. It is not on the discs or the service packs.";
     }
 
+    if (name.Equals("CRSWPP.LOG", StringComparison.OrdinalIgnoreCase)
+      || name.Equals("ddcerr.log", StringComparison.OrdinalIgnoreCase))
+    {
+      return "SixPack keeps an empty file here. The captured log is not part of the match.";
+    }
+
     if (relativePath.Contains("/vmodeler/ROSE.INI", StringComparison.OrdinalIgnoreCase))
     {
       return "VSE600ENU1. The catalog hash is that disc file, 6,063 bytes. The layout adds VisibilityAsIcons=Yes.";

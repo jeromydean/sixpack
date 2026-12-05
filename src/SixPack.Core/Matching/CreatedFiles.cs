@@ -1,10 +1,11 @@
+using System.Text;
 using SixPack.Core.Inventory;
 
 namespace SixPack.Core.Matching;
 
 public static class CreatedFiles
 {
-  public sealed record CreatedFile(string Name, string Sha256, long Size, string Text);
+  public sealed record CreatedFile(string Name, string Sha256, long Size, string Text, byte[] Content);
 
   private static readonly CreatedFile[] Known =
   [
@@ -111,6 +112,64 @@ public static class CreatedFiles
       DTCFrameWork.AddIn=0
       VB6IDEMouseWheelAddin.Connect=3
       """),
+    File(
+      "VCVARS32.BAT",
+      "0b7fbb14f0a9ad3340242b7f8c0affe52b52c6bc10190a76c1385184f3e786ce",
+      1067,
+      """
+      @echo off
+      rem
+      rem Root of Visual Developer Studio Common files.
+      set VSCommonDir=C:\Program Files (x86)\Microsoft Visual Studio\Common
+
+      rem
+      rem Root of Visual Developer Studio installed files.
+      rem
+      set MSDevDir=C:\Program Files (x86)\Microsoft Visual Studio\Common\msdev98
+
+      rem
+      rem Root of Visual C++ installed files.
+      rem
+      set MSVCDir=C:\Program Files (x86)\Microsoft Visual Studio\VC98
+
+      rem
+      rem VcOsDir is used to help create either a Windows 95 or Windows NT specific path.
+      rem
+      set VcOsDir=WIN95
+      if "%OS%" == "Windows_NT" set VcOsDir=WINNT
+
+      rem
+      echo Setting environment for using Microsoft Visual C++ tools.
+      rem
+
+      if "%OS%" == "Windows_NT" set PATH=%MSDevDir%\BIN;%MSVCDir%\BIN;%VSCommonDir%\TOOLS\%VcOsDir%;%VSCommonDir%\TOOLS;%PATH%
+      if "%OS%" == "" set PATH="%MSDevDir%\BIN";"%MSVCDir%\BIN";"%VSCommonDir%\TOOLS\%VcOsDir%";"%VSCommonDir%\TOOLS";"%windir%\SYSTEM";"%PATH%"
+      set INCLUDE=%MSVCDir%\ATL\INCLUDE;%MSVCDir%\INCLUDE;%MSVCDir%\MFC\INCLUDE;%INCLUDE%
+      set LIB=%MSVCDir%\LIB;%MSVCDir%\MFC\LIB;%LIB%
+
+      set VcOsDir=
+      set VSCommonDir=
+
+
+      """),
+    File(
+      "Vs6Cmd.cmd",
+      "3a8008490a4d572f2b47306a8cf660363106d59caf89d3aa8eeecc46ab5f9f5e",
+      341,
+      """
+      @echo off
+      rem Call this script so PATH, INCLUDE, and LIB point at the Visual C++ 6 tools in this package.
+      set "VC98=%~dp0.."
+      set "VS=%VC98%\.."
+      set "PATH=%VC98%\BIN;%VS%\Common\MSDev98\Bin;%VS%\Common\Tools;%PATH%"
+      set "INCLUDE=%VC98%\INCLUDE;%VC98%\MFC\INCLUDE;%VC98%\ATL\INCLUDE;%INCLUDE%"
+      set "LIB=%VC98%\LIB;%VC98%\MFC\LIB;%LIB%"
+      """),
+    Binary(
+      "Visual SourceSafe Readme.lnk",
+      "3409def228df823997ca791ae84be9affbc2b8caf3468ca8c77a82c8abd10038",
+      236,
+      ReadmeShortcut.Create()),
   ];
 
   public static IReadOnlyList<CreatedFile> Files => Known;
@@ -163,6 +222,11 @@ public static class CreatedFiles
       newlines += "\r\n";
     }
 
-    return new CreatedFile(name, sha256, size, newlines);
+    return new CreatedFile(name, sha256, size, newlines, Encoding.ASCII.GetBytes(newlines));
+  }
+
+  private static CreatedFile Binary(string name, string sha256, long size, byte[] content)
+  {
+    return new CreatedFile(name, sha256, size, "", content);
   }
 }
