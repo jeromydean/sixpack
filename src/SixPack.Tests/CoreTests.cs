@@ -76,6 +76,47 @@ public class CoreTests
   }
 
   [Fact]
+  public void Match_reads_two_folders_together()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-parallel-" + Guid.NewGuid().ToString("n"));
+    string first = Path.Combine(root, "one");
+    string second = Path.Combine(root, "two");
+    Directory.CreateDirectory(first);
+    Directory.CreateDirectory(second);
+    try
+    {
+      File.WriteAllText(Path.Combine(first, "a.txt"), "abc");
+      File.WriteAllText(Path.Combine(second, "b.txt"), "zzz");
+      Sha256FileHasher hasher = new();
+      string hashA;
+      string hashB;
+      using (MemoryStream stream = new(System.Text.Encoding.ASCII.GetBytes("abc")))
+      {
+        hashA = hasher.Hash(stream);
+      }
+
+      using (MemoryStream stream = new(System.Text.Encoding.ASCII.GetBytes("zzz")))
+      {
+        hashB = hasher.Hash(stream);
+      }
+
+      MemoryInventory inventory = new(
+      [
+        new InventoryEntry("a.txt", hashA, 3, true),
+        new InventoryEntry("b.txt", hashB, 3, true),
+      ]);
+      MatchService match = new(new SevenZipSourceOpener(), hasher, inventory);
+      MatchResult result = match.Match([first, second]);
+      Assert.Equal(2, result.FoundRequiredCount);
+      Assert.Empty(result.Unexpected);
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
   public void Certificate_round_trip_writes_pfx_cer_and_password()
   {
     string root = Path.Combine(Path.GetTempPath(), "sixpack-cert-" + Guid.NewGuid().ToString("n"));

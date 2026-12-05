@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using SixPack.Core.Hashing;
 using SixPack.Core.Inventory;
 using SixPack.Core.Sources;
@@ -6,6 +7,7 @@ namespace SixPack.Core.Matching;
 
 public sealed class MatchService : IMatchService
 {
+  private const int MaxSourceWorkers = 4;
   private readonly ISourceOpener _sources;
   private readonly IFileHasher _hasher;
   private readonly IInventory _inventory;
@@ -41,35 +43,29 @@ public sealed class MatchService : IMatchService
     int completed = 0;
     int foundRequired = 0;
     long lastReport = 0;
-    foreach (string sourcePath in sourcePaths)
+    object gate = new();
+    if (sourcePaths.Count <= 1)
     {
-      cancellationToken.ThrowIfCancellationRequested();
-      progress?.Report(new MatchProgress($"Opening {Path.GetFileName(sourcePath)}", completed, -1, foundRequired));
-      _sources.ReadEach(sourcePath, (file, stream) =>
+      foreach (string sourcePath in sourcePaths)
       {
-        cancellationToken.ThrowIfCancellationRequested();
-        string hash = _hasher.Hash(stream);
-        if (remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue) && queue.Count > 0)
-        {
-          InventoryEntry match = queue.Dequeue();
-          found.Add(match);
-          if (match.Required)
-          {
-            foundRequired++;
-          }
-        }
-        else
-        {
-          unexpected.Add(file.RelativePath);
-        }
-
-        completed++;
-        Report(file.RelativePath, force: false);
-      }, (file, notice) =>
+        ReadSource(sourcePath);
+      }
+    }
+    else
+    {
+      ParallelOptions options = new()
       {
-        cancellationToken.ThrowIfCancellationRequested();
-        Report(file.RelativePath, force: notice == SourceReadNotice.Archive);
-      });
+        MaxDegreeOfParallelism = Math.Min(sourcePaths.Count, Math.Min(MaxSourceWorkers, Environment.ProcessorCount)),
+        CancellationToken = cancellationToken,
+      };
+      try
+      {
+        Parallel.ForEach(sourcePaths, options, ReadSource);
+      }
+      catch (AggregateException ex)
+      {
+        ExceptionDispatchInfo.Capture(Unwrap(ex)).Throw();
+      }
     }
 
     List<InventoryEntry> missing = [];
@@ -98,16 +94,71 @@ public sealed class MatchService : IMatchService
       Missing: missingRequired,
       Unexpected: unexpected);
 
-    void Report(string detail, bool force)
+    void ReadSource(string sourcePath)
     {
-      long now = Environment.TickCount64;
-      if (!force && now - lastReport < 200)
+      cancellationToken.ThrowIfCancellationRequested();
+      lock (gate)
       {
-        return;
+        progress?.Report(new MatchProgress($"Opening {Path.GetFileName(sourcePath)}", completed, -1, foundRequired));
       }
 
-      lastReport = now;
-      progress?.Report(new MatchProgress(detail, completed, 0, foundRequired));
+      _sources.ReadEach(sourcePath, (file, stream) =>
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        string hash = _hasher.Hash(stream);
+        lock (gate)
+        {
+          if (remaining.TryGetValue(hash, out Queue<InventoryEntry>? queue) && queue.Count > 0)
+          {
+            InventoryEntry match = queue.Dequeue();
+            found.Add(match);
+            if (match.Required)
+            {
+              foundRequired++;
+            }
+          }
+          else
+          {
+            unexpected.Add(file.RelativePath);
+          }
+
+          completed++;
+          Report(file.RelativePath, force: false);
+        }
+      }, (file, notice) =>
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(file.RelativePath, force: notice == SourceReadNotice.Archive);
+      });
+    }
+
+    void Report(string detail, bool force)
+    {
+      lock (gate)
+      {
+        long now = Environment.TickCount64;
+        if (!force && now - lastReport < 200)
+        {
+          return;
+        }
+
+        lastReport = now;
+        progress?.Report(new MatchProgress(detail, completed, 0, foundRequired));
+      }
+    }
+
+    static Exception Unwrap(AggregateException ex)
+    {
+      System.Collections.ObjectModel.ReadOnlyCollection<Exception> inner = ex.Flatten().InnerExceptions;
+      foreach (Exception candidate in inner)
+      {
+        if (candidate is not OperationCanceledException)
+        {
+          return candidate;
+        }
+      }
+
+      return inner.Count > 0 ? inner[0] : ex;
     }
   }
 }

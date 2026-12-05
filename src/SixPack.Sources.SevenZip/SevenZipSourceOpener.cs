@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using SevenZipExtractor;
 using SixPack.Core.Sources;
 
@@ -28,6 +30,8 @@ public sealed class SevenZipSourceOpener : ISourceOpener
     [".msi"] = "Installer",
     [".msm"] = "Installer",
   };
+
+  private static readonly AsyncLocal<LeafQueue?> CurrentLeaves = new();
 
   private readonly long _inlineLimitBytes;
 
@@ -163,14 +167,25 @@ public sealed class SevenZipSourceOpener : ISourceOpener
 
   public void ReadEach(string path, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting = null)
   {
-    ScratchSpace.SweepInactive();
+    LeafQueue queue = new(consume);
+    LeafQueue? previous = CurrentLeaves.Value;
+    CurrentLeaves.Value = queue;
     try
     {
-      int leaves = 0;
-      ReadPath(path, "", 0, ref leaves, consume, starting);
+      ScratchSpace.SweepInactive();
+      try
+      {
+        int leaves = 0;
+        ReadPath(path, "", 0, ref leaves, consume, starting);
+      }
+      finally
+      {
+        queue.Complete();
+      }
     }
     finally
     {
+      CurrentLeaves.Value = previous;
       ScratchSpace.SweepInactive();
     }
   }
@@ -382,7 +397,7 @@ public sealed class SevenZipSourceOpener : ISourceOpener
           ExtractToFile(entry, extracted);
           if (!TryExpand(extracted, relative, depth + 1, ref leaves, consume, starting))
           {
-            ReadLeafFromPath(extracted, file, ref leaves, consume, starting);
+            ReadLeafFromPath(extracted, file, ref leaves, consume, starting, overlap: false);
           }
         }
         finally
@@ -401,41 +416,119 @@ public sealed class SevenZipSourceOpener : ISourceOpener
   {
     CountLeaf(ref leaves);
     starting?.Invoke(file, SourceReadNotice.File);
+    LeafQueue? queue = CurrentLeaves.Value;
+    if (queue is null)
+    {
+      if (ToLong(entry.Size) <= _inlineLimitBytes)
+      {
+        using (MemoryStream memory = new())
+        {
+          ExtractToStream(entry, memory);
+          memory.Position = 0;
+          consume(file, memory);
+        }
+      }
+      else
+      {
+        string fallbackDirectory = ScratchSpace.Create();
+        try
+        {
+          string extracted = Path.Combine(fallbackDirectory, "entry.bin");
+          ExtractToFile(entry, extracted);
+          using (FileStream fallbackStream = File.OpenRead(extracted))
+          {
+            consume(file, fallbackStream);
+          }
+        }
+        finally
+        {
+          ScratchSpace.Delete(fallbackDirectory);
+        }
+      }
+
+      return;
+    }
+
+    queue.Acquire();
+    bool submitted = false;
     if (ToLong(entry.Size) <= _inlineLimitBytes)
     {
-      using (MemoryStream memory = new())
+      MemoryStream memory = new();
+      try
       {
         ExtractToStream(entry, memory);
         memory.Position = 0;
-        consume(file, memory);
+        queue.Submit(file, memory, memory.Dispose);
+        submitted = true;
+      }
+      finally
+      {
+        if (!submitted)
+        {
+          memory.Dispose();
+          queue.Abandon();
+        }
       }
 
       return;
     }
 
     string directory = ScratchSpace.Create();
+    FileStream? stream = null;
     try
     {
       string extracted = Path.Combine(directory, "entry.bin");
       ExtractToFile(entry, extracted);
-      using (FileStream stream = File.OpenRead(extracted))
+      stream = File.OpenRead(extracted);
+      queue.Submit(file, stream, () =>
       {
-        consume(file, stream);
-      }
+        stream.Dispose();
+        ScratchSpace.Delete(directory);
+      });
+      submitted = true;
     }
     finally
     {
-      ScratchSpace.Delete(directory);
+      if (!submitted)
+      {
+        stream?.Dispose();
+        ScratchSpace.Delete(directory);
+        queue.Abandon();
+      }
     }
   }
 
-  private static void ReadLeafFromPath(string fullPath, SourceFile file, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting)
+  private static void ReadLeafFromPath(string fullPath, SourceFile file, ref int leaves, Action<SourceFile, Stream> consume, Action<SourceFile, SourceReadNotice>? starting, bool overlap = true)
   {
     CountLeaf(ref leaves);
     starting?.Invoke(file, SourceReadNotice.File);
-    using (FileStream stream = File.OpenRead(fullPath))
+    LeafQueue? queue = CurrentLeaves.Value;
+    if (!overlap || queue is null)
     {
-      consume(file, stream);
+      using (FileStream inline = File.OpenRead(fullPath))
+      {
+        consume(file, inline);
+      }
+
+      return;
+    }
+
+    queue.Acquire();
+    bool submitted = false;
+    FileStream? stream = null;
+    try
+    {
+      stream = File.OpenRead(fullPath);
+      queue.Submit(file, stream, stream.Dispose);
+      submitted = true;
+    }
+    finally
+    {
+      if (!submitted)
+      {
+        stream?.Dispose();
+        queue.Abandon();
+      }
     }
   }
 
@@ -624,6 +717,85 @@ public sealed class SevenZipSourceOpener : ISourceOpener
 
     return (long)size;
   }
+}
+
+internal sealed class LeafQueue
+{
+  private readonly Action<SourceFile, Stream> _consume;
+  private readonly BlockingCollection<Work> _pending = new();
+  private readonly SemaphoreSlim _slots = new(2);
+  private readonly Task _worker;
+  private Exception? _error;
+
+  public LeafQueue(Action<SourceFile, Stream> consume)
+  {
+    _consume = consume;
+    _worker = Task.Run(Run);
+  }
+
+  public void Acquire()
+  {
+    _slots.Wait();
+    if (Volatile.Read(ref _error) is Exception error)
+    {
+      _slots.Release();
+      ExceptionDispatchInfo.Capture(error).Throw();
+    }
+  }
+
+  public void Abandon()
+  {
+    _slots.Release();
+  }
+
+  public void Submit(SourceFile file, Stream stream, Action release)
+  {
+    _pending.Add(new Work(file, stream, release));
+  }
+
+  public void Complete()
+  {
+    _pending.CompleteAdding();
+    try
+    {
+      _worker.GetAwaiter().GetResult();
+    }
+    finally
+    {
+      _pending.Dispose();
+      _slots.Dispose();
+    }
+
+    if (Volatile.Read(ref _error) is Exception error)
+    {
+      ExceptionDispatchInfo.Capture(error).Throw();
+    }
+  }
+
+  private void Run()
+  {
+    foreach (Work work in _pending.GetConsumingEnumerable())
+    {
+      try
+      {
+        if (Volatile.Read(ref _error) is null)
+        {
+          _consume(work.File, work.Stream);
+        }
+      }
+      catch (Exception ex)
+      {
+        Interlocked.CompareExchange(ref _error, ex, null);
+      }
+      finally
+      {
+        work.Release();
+        _slots.Release();
+      }
+    }
+  }
+
+  private readonly record struct Work(SourceFile File, Stream Stream, Action Release);
 }
 
 internal readonly struct OpenedArchive : IDisposable
