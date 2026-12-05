@@ -44,10 +44,9 @@ public static class MissingFileGuide
       return "Windows already includes this runtime as C:\\Windows\\SysWOW64\\MSVBVM60.DLL, version 6.00.9848. SixPack counts that copy when the SHA-256 matches. Service Pack 6 ships older build 6.0.97.82, which does not match.";
     }
 
-    if (relativePath.Contains("Controls_Backup/", StringComparison.OrdinalIgnoreCase)
-      && (name.Equals("comctl32.dll", StringComparison.OrdinalIgnoreCase) || name.Equals("comdlg32.dll", StringComparison.OrdinalIgnoreCase)))
+    if (InstalledWindowsFiles.IsControlBackup(relativePath))
     {
-      return "The catalog bytes are the 32-bit Windows 10 21H2 files in C:\\Windows\\SysWOW64. SixPack counts that copy when the SHA-256 matches. A newer Windows build, including Windows 11, has different bytes.";
+      return "SixPack uses the 32-bit file already in C:\\Windows\\SysWOW64. The catalog hash is the Windows 10 21H2 copy, and a newer Windows build has different bytes. The SysWOW64 file counts either way. System32 on 64-bit Windows is the 64-bit build and is left alone.";
     }
 
     if (relativePath.StartsWith("SystemX86/", StringComparison.OrdinalIgnoreCase)

@@ -126,6 +126,7 @@ public sealed class MatchService : IMatchService
     }
 
     int creditedWindows = CreditInstalledWindows();
+    int creditedBackups = CreditControlBackups();
     List<InventoryEntry> missing = [];
     foreach (Queue<InventoryEntry> queue in remaining.Values)
     {
@@ -149,6 +150,11 @@ public sealed class MatchService : IMatchService
     if (creditedWindows > 0)
     {
       message += $" Windows already has {creditedWindows:N0} matching file{(creditedWindows == 1 ? "" : "s")}.";
+    }
+
+    if (creditedBackups > 0)
+    {
+      message += $" Windows supplies {creditedBackups:N0} control backup{(creditedBackups == 1 ? "" : "s")} from SysWOW64.";
     }
 
     return new MatchResult(
@@ -208,6 +214,62 @@ public sealed class MatchService : IMatchService
       }
 
       return credited;
+    }
+
+    int CreditControlBackups()
+    {
+      List<InventoryEntry> waiting = [];
+      foreach (Queue<InventoryEntry> queue in remaining.Values)
+      {
+        waiting.AddRange(queue);
+      }
+
+      int credited = 0;
+      foreach (InventoryEntry entry in waiting)
+      {
+        string? candidate = _windows.ControlBackup(entry.RelativePath);
+        if (candidate is null || !File.Exists(candidate))
+        {
+          continue;
+        }
+
+        if (Accept(entry))
+        {
+          credited++;
+        }
+      }
+
+      return credited;
+    }
+
+    bool Accept(InventoryEntry entry)
+    {
+      if (!remaining.TryGetValue(entry.Sha256, out Queue<InventoryEntry>? queue))
+      {
+        return false;
+      }
+
+      int count = queue.Count;
+      bool taken = false;
+      for (int i = 0; i < count; i++)
+      {
+        InventoryEntry item = queue.Dequeue();
+        if (!taken && item.RelativePath.Equals(entry.RelativePath, StringComparison.OrdinalIgnoreCase))
+        {
+          taken = true;
+          found.Add(item);
+          if (item.Required)
+          {
+            foundRequired++;
+          }
+        }
+        else
+        {
+          queue.Enqueue(item);
+        }
+      }
+
+      return taken;
     }
 
     void ReadSource(PendingSource source)

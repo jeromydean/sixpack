@@ -209,6 +209,39 @@ public class CoreTests
   }
 
   [Fact]
+  public void Match_counts_a_different_control_backup_from_syswow64()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-backup-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    try
+    {
+      File.WriteAllText(Path.Combine(root, "comctl32.dll"), "this-windows-comctl");
+      File.WriteAllText(Path.Combine(root, "comdlg32.dll"), "this-windows-comdlg-longer");
+      Sha256FileHasher hasher = new();
+      MemoryInventory inventory = new(
+      [
+        new InventoryEntry("ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VB/Controls/Controls_Backup/comctl32.dll", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 568144, true),
+        new InventoryEntry("ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VB/Controls/Controls_Backup/comdlg32.dll", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 688128, true),
+        new InventoryEntry("SystemX86/MSVBVM60.DLL", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", 1436032, true),
+        new InventoryEntry("Common/VSS/data/names.dat", "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", 4, true),
+      ]);
+      MatchService match = new(new UnusedOpener(), hasher, inventory, new FixedWindowsFiles(root));
+      MatchResult result = match.Match([]);
+      Assert.Equal(2, result.FoundRequiredCount);
+      Assert.DoesNotContain(result.Missing, entry => entry.RelativePath.EndsWith("comctl32.dll", StringComparison.OrdinalIgnoreCase));
+      Assert.DoesNotContain(result.Missing, entry => entry.RelativePath.EndsWith("comdlg32.dll", StringComparison.OrdinalIgnoreCase));
+      Assert.Contains(result.Missing, entry => entry.RelativePath == "SystemX86/MSVBVM60.DLL");
+      Assert.Contains(result.Missing, entry => entry.RelativePath == "Common/VSS/data/names.dat");
+      Assert.Empty(result.Unexpected);
+      Assert.Contains("Windows supplies 2 control backups from SysWOW64", result.Message, StringComparison.Ordinal);
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
   public void Match_one_file_fills_every_row_with_its_hash()
   {
     string root = Path.Combine(Path.GetTempPath(), "sixpack-shared-" + Guid.NewGuid().ToString("n"));
@@ -1244,6 +1277,16 @@ public class CoreTests
     public override IEnumerable<string> Candidates(string relativePath)
     {
       yield return Path.Combine(_directory, Path.GetFileName(relativePath));
+    }
+
+    public override string? ControlBackup(string relativePath)
+    {
+      if (!IsControlBackup(relativePath))
+      {
+        return null;
+      }
+
+      return Path.Combine(_directory, Path.GetFileName(relativePath));
     }
   }
 
