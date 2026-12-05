@@ -5,6 +5,7 @@ using SixPack.Core.Certificates;
 using SixPack.Core.Hashing;
 using SixPack.Core.Inventory;
 using SixPack.Core.Matching;
+using SixPack.Core.Packaging;
 using SixPack.Core.Sources;
 using SixPack.Sources.SevenZip;
 
@@ -497,6 +498,39 @@ public class CoreTests
     {
       Directory.Delete(root, recursive: true);
     }
+  }
+
+  [Fact]
+  public void Sdk_packaging_tools_ship_with_the_microsoft_copyright()
+  {
+    string directory = SdkPackagingTools.Directory();
+    Assert.All(SdkPackagingTools.FileNames, name =>
+    {
+      string path = Path.Combine(directory, name.Replace('/', Path.DirectorySeparatorChar));
+      Assert.True(File.Exists(path), path);
+    });
+
+    string notice = File.ReadAllText(Path.Combine(directory, "NOTICE.txt"));
+    Assert.Contains("© Microsoft Corporation. All rights reserved.", notice, StringComparison.Ordinal);
+    Assert.Contains("https://aka.ms/WinSDKLicenseURL", notice, StringComparison.Ordinal);
+    Assert.Contains("https://aka.ms/thirdpartynotices", notice, StringComparison.Ordinal);
+    string? license = null;
+    for (DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+    {
+      string candidate = Path.Combine(dir.FullName, "LICENSE");
+      if (File.Exists(candidate))
+      {
+        license = File.ReadAllText(candidate);
+        break;
+      }
+    }
+    Assert.NotNull(license);
+    Assert.Contains("Copyright (c) 2026 jeromydean", license, StringComparison.Ordinal);
+
+    FileVersionInfo makeAppx = FileVersionInfo.GetVersionInfo(SdkPackagingTools.MakeAppx());
+    Assert.Equal("Microsoft Corporation", makeAppx.CompanyName);
+    FileVersionInfo signTool = FileVersionInfo.GetVersionInfo(SdkPackagingTools.SignTool());
+    Assert.Equal("Microsoft Corporation", signTool.CompanyName);
   }
 
   [Fact]

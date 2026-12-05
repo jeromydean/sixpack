@@ -16,6 +16,16 @@ SixPack only reads archives. It does not create RAR archives, and it does not mo
 
 The `7z.Libs` packaging itself is MIT, Copyright (c) 2015-2026 Denis Kuzmin. SixPack does not ship that package's build scripts. The binary it ships is 7-Zip.
 
+## Windows SDK packaging tools
+
+SixPack packs and signs an MSIX with `makeappx.exe` and `signtool.exe` from the NuGet package `Microsoft.Windows.SDK.BuildTools` 10.0.28000.3231. The Windows Packaging Tools from that package are copied, unmodified, to `tools\windows-sdk` beside the application. A Windows SDK install is not required.
+
+© Microsoft Corporation. All rights reserved.
+
+The package license is <https://aka.ms/WinSDKLicenseURL>. Third-party notices for code in the SDK are at <https://aka.ms/thirdpartynotices>. The same copyright and both links are stored at [third-party/windows-sdk/NOTICE.txt](third-party/windows-sdk/NOTICE.txt) and copied beside the tools.
+
+The Windows SDK license requires a program that redistributes these tools to display that program's own copyright notice, and it forbids removing copyright notices from the tools. SixPack's copyright is in [LICENSE](LICENSE). The tool binaries are not modified, so the Microsoft copyright in their version resources stays. SixPack is not a Microsoft product, and the tools are used only to pack and sign MSIX packages.
+
 ## InstallShield 3 archives
 
 7-Zip does not read InstallShield 3 packages. SixPack reads those with C# translations of two permissive readers. The translations are marked as altered, and the upstream licenses are kept beside them.

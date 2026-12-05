@@ -1,0 +1,16 @@
+Windows SDK packaging tools
+
+These files are unmodified copies of the Windows Packaging Tools from the NuGet
+package Microsoft.Windows.SDK.BuildTools 10.0.28000.3231.
+
+© Microsoft Corporation. All rights reserved.
+
+License: https://aka.ms/WinSDKLicenseURL
+Third-party notices: https://aka.ms/thirdpartynotices
+
+The Windows SDK license requires a program that redistributes these tools to
+display that program's own copyright notice. SixPack's copyright is in LICENSE
+at the root of this repository.
+
+SixPack distributes this set together, unmodified, and uses it only to pack
+and sign MSIX packages. SixPack is not a Microsoft product.

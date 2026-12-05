@@ -24,5 +24,6 @@
   </ItemGroup>
 
   <Import Project="..\SevenZipRuntime.targets" />
+  <Import Project="..\SdkPackagingTools.targets" />
 
 </Project>
