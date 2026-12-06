@@ -3,12 +3,13 @@
   <!-- Ships the full 7-Zip engine beside the app. The compact 7za.dll cannot read zip, ISO, or MSI. -->
   <PropertyGroup>
     <NG7zLibsCopyToOutput>false</NG7zLibsCopyToOutput>
+    <NG7zLibsResolvePublish>false</NG7zLibsResolvePublish>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="7z.Libs" Version="26.6.0" GeneratePathProperty="true" />
-    <None Include="$(Pkg7z_Libs)\bin\x64\7z.dll" Link="x64\7z.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(Pkg7z_Libs)\bin\License.txt" Link="x64\License.7z.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(Pkg7z_Libs)\bin\x64\7z.dll" Link="x64\7z.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(Pkg7z_Libs)\bin\License.txt" Link="x64\License.7z.txt" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
   </ItemGroup>
 
   <Target Name="CheckSevenZipLibrary" BeforeTargets="Build">

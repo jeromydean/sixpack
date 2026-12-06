@@ -10,28 +10,28 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="$(SdkPackagingToolsBin)\makeappx.exe" Link="tools\windows-sdk\makeappx.exe" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\signtool.exe" Link="tools\windows-sdk\signtool.exe" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\signtool.exe.manifest" Link="tools\windows-sdk\signtool.exe.manifest" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\appxpackaging.dll" Link="tools\windows-sdk\appxpackaging.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\appxsip.dll" Link="tools\windows-sdk\appxsip.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\en-US\AppxPackaging.dll.mui" Link="tools\windows-sdk\en-US\AppxPackaging.dll.mui" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\ComparePackage.exe" Link="tools\windows-sdk\ComparePackage.exe" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\makepri.exe" Link="tools\windows-sdk\makepri.exe" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\Microsoft.ComparePackage.Lib.dll" Link="tools\windows-sdk\Microsoft.ComparePackage.Lib.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\Microsoft.PackageEditor.Lib.dll" Link="tools\windows-sdk\Microsoft.PackageEditor.Lib.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\Microsoft.Windows.Build.Appx.AppxPackaging.dll.manifest" Link="tools\windows-sdk\Microsoft.Windows.Build.Appx.AppxPackaging.dll.manifest" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\Microsoft.Windows.Build.Appx.AppxSip.dll.manifest" Link="tools\windows-sdk\Microsoft.Windows.Build.Appx.AppxSip.dll.manifest" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\Microsoft.Windows.Build.Appx.OpcServices.dll.manifest" Link="tools\windows-sdk\Microsoft.Windows.Build.Appx.OpcServices.dll.manifest" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\Microsoft.Windows.Build.Signing.mssign32.dll.manifest" Link="tools\windows-sdk\Microsoft.Windows.Build.Signing.mssign32.dll.manifest" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\Microsoft.Windows.Build.Signing.wintrust.dll.manifest" Link="tools\windows-sdk\Microsoft.Windows.Build.Signing.wintrust.dll.manifest" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\msisip.dll" Link="tools\windows-sdk\msisip.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\mssign32.dll" Link="tools\windows-sdk\mssign32.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\opcservices.dll" Link="tools\windows-sdk\opcservices.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\PackageEditor.exe" Link="tools\windows-sdk\PackageEditor.exe" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\wintrust.dll" Link="tools\windows-sdk\wintrust.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(SdkPackagingToolsBin)\wintrust.dll.ini" Link="tools\windows-sdk\wintrust.dll.ini" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(MSBuildThisFileDirectory)..\third-party\windows-sdk\NOTICE.txt" Link="tools\windows-sdk\NOTICE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\makeappx.exe" Link="tools\windows-sdk\makeappx.exe" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\signtool.exe" Link="tools\windows-sdk\signtool.exe" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\signtool.exe.manifest" Link="tools\windows-sdk\signtool.exe.manifest" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\appxpackaging.dll" Link="tools\windows-sdk\appxpackaging.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\appxsip.dll" Link="tools\windows-sdk\appxsip.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\en-US\AppxPackaging.dll.mui" Link="tools\windows-sdk\en-US\AppxPackaging.dll.mui" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\ComparePackage.exe" Link="tools\windows-sdk\ComparePackage.exe" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\makepri.exe" Link="tools\windows-sdk\makepri.exe" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\Microsoft.ComparePackage.Lib.dll" Link="tools\windows-sdk\Microsoft.ComparePackage.Lib.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\Microsoft.PackageEditor.Lib.dll" Link="tools\windows-sdk\Microsoft.PackageEditor.Lib.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\Microsoft.Windows.Build.Appx.AppxPackaging.dll.manifest" Link="tools\windows-sdk\Microsoft.Windows.Build.Appx.AppxPackaging.dll.manifest" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\Microsoft.Windows.Build.Appx.AppxSip.dll.manifest" Link="tools\windows-sdk\Microsoft.Windows.Build.Appx.AppxSip.dll.manifest" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\Microsoft.Windows.Build.Appx.OpcServices.dll.manifest" Link="tools\windows-sdk\Microsoft.Windows.Build.Appx.OpcServices.dll.manifest" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\Microsoft.Windows.Build.Signing.mssign32.dll.manifest" Link="tools\windows-sdk\Microsoft.Windows.Build.Signing.mssign32.dll.manifest" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\Microsoft.Windows.Build.Signing.wintrust.dll.manifest" Link="tools\windows-sdk\Microsoft.Windows.Build.Signing.wintrust.dll.manifest" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\msisip.dll" Link="tools\windows-sdk\msisip.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\mssign32.dll" Link="tools\windows-sdk\mssign32.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\opcservices.dll" Link="tools\windows-sdk\opcservices.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\PackageEditor.exe" Link="tools\windows-sdk\PackageEditor.exe" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\wintrust.dll" Link="tools\windows-sdk\wintrust.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(SdkPackagingToolsBin)\wintrust.dll.ini" Link="tools\windows-sdk\wintrust.dll.ini" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)..\third-party\windows-sdk\NOTICE.txt" Link="tools\windows-sdk\NOTICE.txt" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
   </ItemGroup>
 
   <Target Name="CheckSdkPackagingTools" BeforeTargets="Build">

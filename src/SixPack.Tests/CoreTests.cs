@@ -345,10 +345,10 @@ public class CoreTests
       Assert.Contains("HorizontalAlignment=\"center\"", brandingText, StringComparison.Ordinal);
       Assert.Contains("BackgroundColor=\"#071422\"", brandingText, StringComparison.Ordinal);
       Assert.Contains("AccentColor=\"#F2B544\"", brandingText, StringComparison.Ordinal);
-      Assert.Contains("Assets\\AppInstaller96x96.png", brandingText, StringComparison.Ordinal);
+      Assert.Contains("Assets\\AppInstallerLogo.png", brandingText, StringComparison.Ordinal);
       LogoTiles.RgbaImage installerLogo = LogoTiles.Decode(File.ReadAllBytes(Path.Combine(layout, "Assets", AppInstallerUx.LogoFileName)));
-      Assert.Equal(96, installerLogo.Width);
-      Assert.Equal(96, installerLogo.Height);
+      Assert.Equal(476, installerLogo.Width);
+      Assert.Equal(476, installerLogo.Height);
       if (File.Exists(Path.Combine(AppContext.BaseDirectory, "psf", "PsfLauncher32.exe")))
       {
         Assert.True(File.Exists(Path.Combine(layout, "PsfLauncher32.exe")));

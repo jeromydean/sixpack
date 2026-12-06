@@ -63,6 +63,16 @@ SixPack targets .NET 10. From this directory:
 dotnet run --project src/SixPack/SixPack.csproj
 ```
 
+## Publish a release
+
+From this directory, the win-x64 profile builds a self-contained folder:
+
+```
+dotnet publish src/SixPack/SixPack.csproj -c Release -p:PublishProfile=win-x64
+```
+
+The folder is `src/SixPack/bin/Release/net10.0/win-x64/publish`. `SixPack.exe` is version 1.0.0.0 and contains the .NET runtime, Avalonia, and Skia. `x64\7z.dll`, the Windows SDK tools, and `psf` stay separate files beside it, with `LICENSE`, `THIRD-PARTY-NOTICES.md`, and `third-party`.
+
 ## License
 
 [MIT](LICENSE). Copyright (c) 2026 jeromydean.

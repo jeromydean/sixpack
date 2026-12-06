@@ -14,6 +14,7 @@
     <EmbeddedResource Include="..\..\catalog\User.dat" LogicalName="SixPack.Core.Catalog.User.dat" />
     <EmbeddedResource Include="..\..\catalog\UserClasses.dat" LogicalName="SixPack.Core.Catalog.UserClasses.dat" />
     <EmbeddedResource Include="..\..\assets\logo.png" LogicalName="SixPack.Core.Assets.logo.png" />
+    <EmbeddedResource Include="..\..\assets\square_logo.png" LogicalName="SixPack.Core.Assets.square_logo.png" />
     <InternalsVisibleTo Include="SixPack.Tests" />
   </ItemGroup>
 

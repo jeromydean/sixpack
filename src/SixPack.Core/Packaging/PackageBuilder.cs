@@ -266,7 +266,7 @@ public sealed class PackageBuilder : IPackageBuilder
     string manifest = File.ReadAllText(manifestPath);
     using (Stream logo = LogoTiles.Open())
     {
-      LogoTiles.WriteAssets(Path.Combine(layout, "Assets"), logo, AssetNames(manifest).Append(AppInstallerUx.LogoFileName));
+      LogoTiles.WriteAssets(Path.Combine(layout, "Assets"), logo, AssetNames(manifest));
     }
 
     AppInstallerUx.Write(layout);

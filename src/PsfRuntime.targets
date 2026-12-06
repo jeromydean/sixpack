@@ -2,7 +2,7 @@
 
   <!-- Ships the Package Support Framework beside the app. -->
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)..\psf\*" Link="psf\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)..\psf\*" Link="psf\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
   </ItemGroup>
 
 </Project>
