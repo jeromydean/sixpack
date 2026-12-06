@@ -4,9 +4,10 @@ namespace SixPack.Core.Packaging;
 
 public static class PackageManifestEditor
 {
-  public static void Write(Stream template, string destination, string? publisher)
+  public static void Write(Stream template, string destination, string? publisher, string? version = null)
   {
-    if (string.IsNullOrWhiteSpace(publisher))
+    string? normalizedVersion = string.IsNullOrWhiteSpace(version) ? null : PackageVersion.Normalize(version);
+    if (string.IsNullOrWhiteSpace(publisher) && normalizedVersion is null)
     {
       using FileStream copy = File.Create(destination);
       template.CopyTo(copy);
@@ -19,13 +20,24 @@ public static class PackageManifestEditor
     XmlNode? identity = document.SelectSingleNode("//*[local-name()='Identity']");
     if (identity is XmlElement element)
     {
-      element.SetAttribute("Publisher", publisher.Trim());
+      if (!string.IsNullOrWhiteSpace(publisher))
+      {
+        element.SetAttribute("Publisher", publisher.Trim());
+      }
+
+      if (normalizedVersion is not null)
+      {
+        element.SetAttribute("Version", normalizedVersion);
+      }
     }
 
-    XmlNode? display = document.SelectSingleNode("//*[local-name()='PublisherDisplayName']");
-    if (display is not null)
+    if (!string.IsNullOrWhiteSpace(publisher))
     {
-      display.InnerText = DisplayName(publisher);
+      XmlNode? display = document.SelectSingleNode("//*[local-name()='PublisherDisplayName']");
+      if (display is not null)
+      {
+        display.InnerText = DisplayName(publisher);
+      }
     }
 
     document.Save(destination);

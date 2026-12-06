@@ -26,6 +26,12 @@ using RegCreateKeyExAFn = LSTATUS(__stdcall*)(
     HKEY, LPCSTR, DWORD, LPSTR, DWORD, REGSAM, LPSECURITY_ATTRIBUTES, PHKEY, LPDWORD);
 using RegOpenKeyExWFn = LSTATUS(__stdcall*)(HKEY, LPCWSTR, DWORD, REGSAM, PHKEY);
 using RegOpenKeyExAFn = LSTATUS(__stdcall*)(HKEY, LPCSTR, DWORD, REGSAM, PHKEY);
+using RegCreateKeyWFn = LSTATUS(__stdcall*)(HKEY, LPCWSTR, PHKEY);
+using RegCreateKeyAFn = LSTATUS(__stdcall*)(HKEY, LPCSTR, PHKEY);
+using RegSetValueWFn = LSTATUS(__stdcall*)(HKEY, LPCWSTR, DWORD, LPCWSTR, DWORD);
+using RegSetValueAFn = LSTATUS(__stdcall*)(HKEY, LPCSTR, DWORD, LPCSTR, DWORD);
+using RegSetValueExWFn = LSTATUS(__stdcall*)(HKEY, LPCWSTR, DWORD, DWORD, const BYTE*, DWORD);
+using RegSetValueExAFn = LSTATUS(__stdcall*)(HKEY, LPCSTR, DWORD, DWORD, const BYTE*, DWORD);
 using NtQueryKeyFn = NTSTATUS(__stdcall*)(HANDLE, int, PVOID, ULONG, PULONG);
 using CreateFileWFn = HANDLE(__stdcall*)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 using CreateFileAFn = HANDLE(__stdcall*)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
@@ -41,6 +47,12 @@ RegCreateKeyExWFn g_createW = nullptr;
 RegCreateKeyExAFn g_createA = nullptr;
 RegOpenKeyExWFn g_openW = nullptr;
 RegOpenKeyExAFn g_openA = nullptr;
+RegCreateKeyWFn g_createSimpleW = nullptr;
+RegCreateKeyAFn g_createSimpleA = nullptr;
+RegSetValueWFn g_setValueW = nullptr;
+RegSetValueAFn g_setValueA = nullptr;
+RegSetValueExWFn g_setValueExW = nullptr;
+RegSetValueExAFn g_setValueExA = nullptr;
 CreateFileWFn g_createFileW = nullptr;
 CreateFileAFn g_createFileA = nullptr;
 GetPrivateProfileStringAFn g_profileStringA = nullptr;
@@ -56,6 +68,23 @@ bool EndsWithI(const wchar_t* path, const wchar_t* suffix) {
         return false;
     }
     return _wcsnicmp(path + (pathLen - suffixLen), suffix, suffixLen) == 0;
+}
+
+bool ContainsSegment(const wchar_t* path, const wchar_t* segment) {
+    const size_t segmentLen = wcslen(segment);
+    const size_t pathLen = wcslen(path);
+    for (size_t index = 0; index + segmentLen <= pathLen; ++index) {
+        if (_wcsnicmp(path + index, segment, segmentLen) != 0) {
+            continue;
+        }
+        const bool starts = index == 0 || path[index - 1] == L'\\';
+        const wchar_t after = path[index + segmentLen];
+        const bool ends = after == L'\0' || after == L'\\';
+        if (starts && ends) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool HasTail(const wchar_t* path, const wchar_t* tailWithSlash) {
@@ -77,6 +106,12 @@ KeyClass ClassifyPath(const wchar_t* path) {
     }
     if (_wcsicmp(path, L"Office.SharedMemory.1") == 0 || EndsWithI(path, L"\\Office.SharedMemory.1")) {
         return KeyClass::MaximumAllowed;
+    }
+    // MSVM opens these with KEY_ALL_ACCESS. RegLegacyFixups does not see the
+    // package HKCU path, so the open stays denied and Virtual Path Map is never read.
+    if (ContainsSegment(path, L"Microsoft\\Visual Modeler") ||
+        ContainsSegment(path, L"BasicScript Program Settings")) {
+        return KeyClass::ReadOnly;
     }
 
     static const wchar_t* kMaximumAllowedTails[] = {
@@ -176,8 +211,87 @@ bool ShouldDowngrade(HKEY key, const wchar_t* subKey, REGSAM requested) {
     return false;
 }
 
+bool IsMsvm() {
+    static int cached = -1;
+    if (cached < 0) {
+        wchar_t path[MAX_PATH];
+        const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+        cached = length > 0 && length < MAX_PATH && EndsWithI(path, L"\\MSVM.EXE") ? 1 : 0;
+    }
+    return cached == 1;
+}
+
+bool IsRoseOrClsidPath(const wchar_t* path) {
+    if (path == nullptr || path[0] == L'\0') {
+        return false;
+    }
+    const wchar_t* scan = path;
+    while (*scan != L'\0') {
+        const wchar_t* start = scan;
+        while (*scan != L'\0' && *scan != L'\\') {
+            ++scan;
+        }
+        const size_t length = static_cast<size_t>(scan - start);
+        if ((length == 5 && _wcsnicmp(start, L"CLSID", 5) == 0) ||
+            (length >= 5 && _wcsnicmp(start, L"Rose.", 5) == 0)) {
+            return true;
+        }
+        if (*scan == L'\\') {
+            ++scan;
+        }
+    }
+    return false;
+}
+
+bool CombineKeyPath(HKEY key, const wchar_t* subKey, wchar_t* combined, size_t combinedChars) {
+    if (subKey != nullptr && IsRoseOrClsidPath(subKey)) {
+        if (wcslen(subKey) >= combinedChars) {
+            return false;
+        }
+        wcscpy_s(combined, combinedChars, subKey);
+        return true;
+    }
+    wchar_t parent[512];
+    if (!QueryKeyPath(key, parent, 512)) {
+        return false;
+    }
+    if (subKey == nullptr || subKey[0] == L'\0') {
+        if (wcslen(parent) >= combinedChars) {
+            return false;
+        }
+        wcscpy_s(combined, combinedChars, parent);
+        return true;
+    }
+    if (wcslen(parent) + 1 + wcslen(subKey) >= combinedChars) {
+        return false;
+    }
+    wcscpy_s(combined, combinedChars, parent);
+    wcscat_s(combined, combinedChars, L"\\");
+    wcscat_s(combined, combinedChars, subKey);
+    return true;
+}
+
+// MSVM re-registers Rose.* and those CLSID keys on every start. The package hive
+// already has them, and the write is what makes MFC show the REGEDIT dialog.
+bool IsModelerRegistration(HKEY key, const wchar_t* subKey) {
+    if (!IsMsvm()) {
+        return false;
+    }
+    wchar_t combined[700];
+    return CombineKeyPath(key, subKey, combined, 700) && IsRoseOrClsidPath(combined);
+}
+
 LSTATUS __stdcall CreateW(HKEY key, LPCWSTR subKey, DWORD reserved, LPWSTR className, DWORD options, REGSAM sam,
     LPSECURITY_ATTRIBUTES security, PHKEY result, LPDWORD disposition) {
+    if (IsModelerRegistration(key, subKey)) {
+        const LSTATUS opened = g_openW(key, subKey, options, ReadAccess(sam), result);
+        if (opened == ERROR_SUCCESS) {
+            if (disposition != nullptr) {
+                *disposition = REG_OPENED_EXISTING_KEY;
+            }
+            return ERROR_SUCCESS;
+        }
+    }
     if (ShouldDowngrade(key, subKey, sam)) {
         const REGSAM read = ReadAccess(sam);
         const LSTATUS opened = g_openW(key, subKey, options, read, result);
@@ -207,6 +321,15 @@ LSTATUS __stdcall CreateA(HKEY key, LPCSTR subKey, DWORD reserved, LPSTR classNa
         MultiByteToWideChar(CP_ACP, 0, subKey, -1, wide, 700);
         wideSub = wide;
     }
+    if (IsModelerRegistration(key, wideSub)) {
+        const LSTATUS opened = g_openA(key, subKey, options, ReadAccess(sam), result);
+        if (opened == ERROR_SUCCESS) {
+            if (disposition != nullptr) {
+                *disposition = REG_OPENED_EXISTING_KEY;
+            }
+            return ERROR_SUCCESS;
+        }
+    }
     if (ShouldDowngrade(key, wideSub, sam)) {
         const REGSAM read = ReadAccess(sam);
         const LSTATUS opened = g_openA(key, subKey, options, read, result);
@@ -232,6 +355,66 @@ LSTATUS __stdcall OpenA(HKEY key, LPCSTR subKey, DWORD options, REGSAM sam, PHKE
         return g_openA(key, subKey, options, ReadAccess(sam), result);
     }
     return g_openA(key, subKey, options, sam, result);
+}
+
+LSTATUS __stdcall CreateSimpleW(HKEY key, LPCWSTR subKey, PHKEY result) {
+    if (IsModelerRegistration(key, subKey)) {
+        const LSTATUS opened = g_openW(key, subKey, 0, KEY_READ, result);
+        if (opened == ERROR_SUCCESS) {
+            return ERROR_SUCCESS;
+        }
+    }
+    return g_createSimpleW(key, subKey, result);
+}
+
+LSTATUS __stdcall CreateSimpleA(HKEY key, LPCSTR subKey, PHKEY result) {
+    wchar_t wide[700];
+    wchar_t* wideSub = nullptr;
+    if (subKey != nullptr) {
+        MultiByteToWideChar(CP_ACP, 0, subKey, -1, wide, 700);
+        wideSub = wide;
+    }
+    if (IsModelerRegistration(key, wideSub)) {
+        const LSTATUS opened = g_openA(key, subKey, 0, KEY_READ, result);
+        if (opened == ERROR_SUCCESS) {
+            return ERROR_SUCCESS;
+        }
+    }
+    return g_createSimpleA(key, subKey, result);
+}
+
+LSTATUS __stdcall SetValueW(HKEY key, LPCWSTR subKey, DWORD type, LPCWSTR data, DWORD cb) {
+    if (IsModelerRegistration(key, subKey)) {
+        return ERROR_SUCCESS;
+    }
+    return g_setValueW(key, subKey, type, data, cb);
+}
+
+LSTATUS __stdcall SetValueA(HKEY key, LPCSTR subKey, DWORD type, LPCSTR data, DWORD cb) {
+    wchar_t wide[700];
+    wchar_t* wideSub = nullptr;
+    if (subKey != nullptr) {
+        MultiByteToWideChar(CP_ACP, 0, subKey, -1, wide, 700);
+        wideSub = wide;
+    }
+    if (IsModelerRegistration(key, wideSub)) {
+        return ERROR_SUCCESS;
+    }
+    return g_setValueA(key, subKey, type, data, cb);
+}
+
+LSTATUS __stdcall SetValueExW(HKEY key, LPCWSTR name, DWORD reserved, DWORD type, const BYTE* data, DWORD cb) {
+    if (IsModelerRegistration(key, nullptr)) {
+        return ERROR_SUCCESS;
+    }
+    return g_setValueExW(key, name, reserved, type, data, cb);
+}
+
+LSTATUS __stdcall SetValueExA(HKEY key, LPCSTR name, DWORD reserved, DWORD type, const BYTE* data, DWORD cb) {
+    if (IsModelerRegistration(key, nullptr)) {
+        return ERROR_SUCCESS;
+    }
+    return g_setValueExA(key, name, reserved, type, data, cb);
 }
 
 bool IsWindowsVbAddin(const wchar_t* path) {
@@ -391,6 +574,12 @@ extern "C" __declspec(dllexport) int __stdcall PSFInitialize() {
     g_createA = reinterpret_cast<RegCreateKeyExAFn>(GetProcAddress(advapi, "RegCreateKeyExA"));
     g_openW = reinterpret_cast<RegOpenKeyExWFn>(GetProcAddress(advapi, "RegOpenKeyExW"));
     g_openA = reinterpret_cast<RegOpenKeyExAFn>(GetProcAddress(advapi, "RegOpenKeyExA"));
+    g_createSimpleW = reinterpret_cast<RegCreateKeyWFn>(GetProcAddress(advapi, "RegCreateKeyW"));
+    g_createSimpleA = reinterpret_cast<RegCreateKeyAFn>(GetProcAddress(advapi, "RegCreateKeyA"));
+    g_setValueW = reinterpret_cast<RegSetValueWFn>(GetProcAddress(advapi, "RegSetValueW"));
+    g_setValueA = reinterpret_cast<RegSetValueAFn>(GetProcAddress(advapi, "RegSetValueA"));
+    g_setValueExW = reinterpret_cast<RegSetValueExWFn>(GetProcAddress(advapi, "RegSetValueExW"));
+    g_setValueExA = reinterpret_cast<RegSetValueExAFn>(GetProcAddress(advapi, "RegSetValueExA"));
     HMODULE kernel = GetModuleHandleW(L"kernel32.dll");
     if (kernel == nullptr) {
         return ERROR_MOD_NOT_FOUND;
@@ -402,6 +591,8 @@ extern "C" __declspec(dllexport) int __stdcall PSFInitialize() {
     g_writeProfileStringA =
         reinterpret_cast<WritePrivateProfileStringAFn>(GetProcAddress(kernel, "WritePrivateProfileStringA"));
     if (g_createW == nullptr || g_createA == nullptr || g_openW == nullptr || g_openA == nullptr ||
+        g_createSimpleW == nullptr || g_createSimpleA == nullptr || g_setValueW == nullptr || g_setValueA == nullptr ||
+        g_setValueExW == nullptr || g_setValueExA == nullptr ||
         g_createFileW == nullptr || g_createFileA == nullptr || g_profileStringA == nullptr ||
         g_profileIntA == nullptr || g_writeProfileStringA == nullptr) {
         return ERROR_PROC_NOT_FOUND;
@@ -414,6 +605,18 @@ extern "C" __declspec(dllexport) int __stdcall PSFInitialize() {
     status = Attach(reinterpret_cast<void**>(&g_openW), reinterpret_cast<void*>(OpenW));
     if (status != ERROR_SUCCESS) return status;
     status = Attach(reinterpret_cast<void**>(&g_openA), reinterpret_cast<void*>(OpenA));
+    if (status != ERROR_SUCCESS) return status;
+    status = Attach(reinterpret_cast<void**>(&g_createSimpleW), reinterpret_cast<void*>(CreateSimpleW));
+    if (status != ERROR_SUCCESS) return status;
+    status = Attach(reinterpret_cast<void**>(&g_createSimpleA), reinterpret_cast<void*>(CreateSimpleA));
+    if (status != ERROR_SUCCESS) return status;
+    status = Attach(reinterpret_cast<void**>(&g_setValueW), reinterpret_cast<void*>(SetValueW));
+    if (status != ERROR_SUCCESS) return status;
+    status = Attach(reinterpret_cast<void**>(&g_setValueA), reinterpret_cast<void*>(SetValueA));
+    if (status != ERROR_SUCCESS) return status;
+    status = Attach(reinterpret_cast<void**>(&g_setValueExW), reinterpret_cast<void*>(SetValueExW));
+    if (status != ERROR_SUCCESS) return status;
+    status = Attach(reinterpret_cast<void**>(&g_setValueExA), reinterpret_cast<void*>(SetValueExA));
     if (status != ERROR_SUCCESS) return status;
     status = Attach(reinterpret_cast<void**>(&g_createFileW), reinterpret_cast<void*>(CreateFileWFix));
     if (status != ERROR_SUCCESS) return status;
@@ -433,6 +636,12 @@ extern "C" __declspec(dllexport) int __stdcall PSFUninitialize() {
     Detach(reinterpret_cast<void**>(&g_profileStringA), reinterpret_cast<void*>(GetPrivateProfileStringAFix));
     Detach(reinterpret_cast<void**>(&g_createFileA), reinterpret_cast<void*>(CreateFileAFix));
     Detach(reinterpret_cast<void**>(&g_createFileW), reinterpret_cast<void*>(CreateFileWFix));
+    Detach(reinterpret_cast<void**>(&g_setValueExA), reinterpret_cast<void*>(SetValueExA));
+    Detach(reinterpret_cast<void**>(&g_setValueExW), reinterpret_cast<void*>(SetValueExW));
+    Detach(reinterpret_cast<void**>(&g_setValueA), reinterpret_cast<void*>(SetValueA));
+    Detach(reinterpret_cast<void**>(&g_setValueW), reinterpret_cast<void*>(SetValueW));
+    Detach(reinterpret_cast<void**>(&g_createSimpleA), reinterpret_cast<void*>(CreateSimpleA));
+    Detach(reinterpret_cast<void**>(&g_createSimpleW), reinterpret_cast<void*>(CreateSimpleW));
     Detach(reinterpret_cast<void**>(&g_openA), reinterpret_cast<void*>(OpenA));
     Detach(reinterpret_cast<void**>(&g_openW), reinterpret_cast<void*>(OpenW));
     Detach(reinterpret_cast<void**>(&g_createA), reinterpret_cast<void*>(CreateA));

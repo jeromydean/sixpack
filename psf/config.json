@@ -32,6 +32,9 @@
       "executable": "MSVM",
       "fixups": [
         {
+          "dll": "OleRegistryReadFixup32.dll"
+        },
+        {
           "dll": "RegLegacyFixups32.dll",
           "config": [
             {

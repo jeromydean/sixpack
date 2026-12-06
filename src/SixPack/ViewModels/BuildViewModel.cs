@@ -45,6 +45,9 @@ public partial class BuildViewModel : ViewModelBase
   private string _outputDirectory = "";
 
   [ObservableProperty]
+  private string _version = PackageVersion.Default;
+
+  [ObservableProperty]
   private string _status = "SixPack copies a complete match into a package layout, then packs and signs it. Add the discs on Sources and a certificate on the previous step.";
 
   [ObservableProperty]
@@ -124,6 +127,7 @@ public partial class BuildViewModel : ViewModelBase
     try
     {
       string output = OutputDirectory;
+      string version = PackageVersion.Normalize(Version);
       string[] sources = _sources.Items.Select(item => item.Path).ToArray();
       string pfxPath = _certificate.PfxPath;
       string password = _certificate.Password;
@@ -153,7 +157,7 @@ public partial class BuildViewModel : ViewModelBase
           }
         }
 
-        PackageBuildRequest request = new(sources, output, publisher, pfx, signingPassword);
+        PackageBuildRequest request = new(sources, output, publisher, pfx, signingPassword, Version: version);
         return _builder.Build(request, progress);
       });
       AddLog(result.Message, isError: false, headline: true);

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppInstallerUX xmlns="http://schemas.microsoft.com/msix/appinstallerux" Version="1.0.0">
+  <UX AccentColor="#F2B544" FontFamily="Segoe UI" AllowUserInteraction="true" BackgroundColor="#071422" AppNameInTitle="true" HyperLinkFontSize="14">
+    <Icon HorizontalAlignment="center" Size="medium" Logo="Assets\AppInstaller96x96.png" TopMargin="32"/>
+    <Buttons HorizontalAlignment="center" Text="Visual Studio 6" IsSecondaryButtonAccent="false"/>
+    <LaunchWhenReady HorizontalAlignment="center"/>
+    <AppInformation Mode="flyout"/>
+    <HyperLinks TopMargin="24">
+      <HyperLink Text="SixPack" Url="https://github.com/jeromydean/sixpack" HorizontalAlignment="center"/>
+    </HyperLinks>
+  </UX>
+</AppInstallerUX>

@@ -7,4 +7,5 @@ public sealed record PackageBuildRequest(
   string? PfxPath = null,
   string? PfxPassword = null,
   bool Pack = true,
-  string? PsfDirectory = null);
+  string? PsfDirectory = null,
+  string? Version = null);

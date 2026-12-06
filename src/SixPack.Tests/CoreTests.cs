@@ -25,6 +25,10 @@ public class CoreTests
     Assert.Equal("VisualStudio6Enterprise", (string?)identity.Attribute("Name"));
     Assert.Equal("CN=VS6 MSIX Dev", (string?)identity.Attribute("Publisher"));
     Assert.Equal("1.0.0.0", (string?)identity.Attribute("Version"));
+    Assert.Equal("1.0.0.1", PackageVersion.Normalize("1.0.0.1"));
+    Assert.Throws<ArgumentException>(() => PackageVersion.Normalize("1.0"));
+    Assert.Throws<ArgumentException>(() => PackageVersion.Normalize("0.0.0.0"));
+    Assert.Throws<ArgumentException>(() => PackageVersion.Normalize("1.0.0.65536"));
     Assert.Equal("x64", (string?)identity.Attribute("ProcessorArchitecture"));
     XElement publisher = document.Descendants().Single(element => element.Name.LocalName == "PublisherDisplayName");
     Assert.Equal("VS6 MSIX Dev", publisher.Value);
@@ -301,7 +305,7 @@ public class CoreTests
         new InventoryEntry("missing.txt", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1, true),
       ]);
       PackageBuilder builder = new(new SevenZipSourceOpener(), new Sha256FileHasher(), inventory);
-      PackageBuildResult result = builder.Build(new PackageBuildRequest([source], output, "CN=Layout Test"));
+      PackageBuildResult result = builder.Build(new PackageBuildRequest([source], output, "CN=Layout Test", Version: "2.0.0.0"));
       string layout = result.LayoutDirectory;
       Assert.Equal("abc", Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(layout, "VFS", "a", "one.txt"))));
       Assert.Equal(File.ReadAllBytes(Path.Combine(layout, "VFS", "a", "one.txt")), File.ReadAllBytes(Path.Combine(layout, "VFS", "b", "two.txt")));
@@ -317,6 +321,7 @@ public class CoreTests
       XDocument manifest = XDocument.Load(Path.Combine(layout, "AppxManifest.xml"));
       XElement identity = manifest.Descendants().Single(element => element.Name.LocalName == "Identity");
       Assert.Equal("CN=Layout Test", (string?)identity.Attribute("Publisher"));
+      Assert.Equal("2.0.0.0", (string?)identity.Attribute("Version"));
       XElement display = manifest.Descendants().Single(element => element.Name.LocalName == "PublisherDisplayName");
       Assert.Equal("Layout Test", display.Value);
       byte[] registry = File.ReadAllBytes(Path.Combine(layout, "Registry.dat"));
@@ -333,6 +338,17 @@ public class CoreTests
       LogoTiles.RgbaImage tile = LogoTiles.Decode(File.ReadAllBytes(square));
       Assert.Equal(44, tile.Width);
       Assert.Equal(44, tile.Height);
+      string brandingPath = Path.Combine(layout, AppInstallerUx.DirectoryName, AppInstallerUx.FileName);
+      byte[] branding = File.ReadAllBytes(brandingPath);
+      Assert.False(branding.Length >= 3 && branding[0] == 0xEF && branding[1] == 0xBB && branding[2] == 0xBF);
+      string brandingText = Encoding.UTF8.GetString(branding);
+      Assert.Contains("HorizontalAlignment=\"center\"", brandingText, StringComparison.Ordinal);
+      Assert.Contains("BackgroundColor=\"#071422\"", brandingText, StringComparison.Ordinal);
+      Assert.Contains("AccentColor=\"#F2B544\"", brandingText, StringComparison.Ordinal);
+      Assert.Contains("Assets\\AppInstaller96x96.png", brandingText, StringComparison.Ordinal);
+      LogoTiles.RgbaImage installerLogo = LogoTiles.Decode(File.ReadAllBytes(Path.Combine(layout, "Assets", AppInstallerUx.LogoFileName)));
+      Assert.Equal(96, installerLogo.Width);
+      Assert.Equal(96, installerLogo.Height);
       if (File.Exists(Path.Combine(AppContext.BaseDirectory, "psf", "PsfLauncher32.exe")))
       {
         Assert.True(File.Exists(Path.Combine(layout, "PsfLauncher32.exe")));

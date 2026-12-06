@@ -257,7 +257,7 @@ public sealed class PackageBuilder : IPackageBuilder
     string manifestPath = Path.Combine(layout, "AppxManifest.xml");
     using (Stream stream = PackageManifestTemplate.Open())
     {
-      PackageManifestEditor.Write(stream, manifestPath, request.Publisher);
+      PackageManifestEditor.Write(stream, manifestPath, request.Publisher, request.Version);
     }
 
     CopyStream(PackageHiveTemplates.OpenRegistry(), Path.Combine(layout, "Registry.dat"));
@@ -266,8 +266,10 @@ public sealed class PackageBuilder : IPackageBuilder
     string manifest = File.ReadAllText(manifestPath);
     using (Stream logo = LogoTiles.Open())
     {
-      LogoTiles.WriteAssets(Path.Combine(layout, "Assets"), logo, AssetNames(manifest));
+      LogoTiles.WriteAssets(Path.Combine(layout, "Assets"), logo, AssetNames(manifest).Append(AppInstallerUx.LogoFileName));
     }
+
+    AppInstallerUx.Write(layout);
 
     Report(progress, "Reading program icons.", headline: true);
     string psfDirectory = request.PsfDirectory ?? Path.Combine(AppContext.BaseDirectory, "psf");

@@ -30,6 +30,11 @@
       <TextBlock TextWrapping="Wrap" FontSize="16" LineHeight="24"
                  Text="SixPack lays out the match, writes the manifest and registry, then packs and signs the MSIX."/>
 
+      <TextBlock Text="Package version" Foreground="{DynamicResource BrushMuted}"/>
+      <TextBox Text="{Binding Version}" PlaceholderText="1.0.0.0" MaxWidth="220" HorizontalAlignment="Left"/>
+      <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource BrushMuted}"
+                 Text="Windows replaces the installed package when this number is higher. The name, publisher, and architecture stay the same. Use four numbers, such as 1.0.0.1."/>
+
       <TextBlock Text="Output folder" Foreground="{DynamicResource BrushMuted}"/>
       <TextBox Text="{Binding OutputDirectory}"/>
       <Button Command="{Binding BuildCommand}" Classes="accent" HorizontalAlignment="Left">
