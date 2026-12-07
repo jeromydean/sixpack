@@ -29,7 +29,7 @@ public partial class MatchViewModel : ViewModelBase
     {
       RequiredCount = inventory.Entries.Count(entry => entry.Required);
       RingText = $"0/{RequiredCount}";
-      Message = $"The catalog lists {RequiredCount:N0} required files. Add a folder, archive, or disc image, then check.";
+      Message = $"The catalog lists {RequiredCount:N0} required files. Add a folder, archive, disc image, or MSIX, then check.";
     }
   }
 
@@ -266,7 +266,7 @@ public partial class MatchViewModel : ViewModelBase
     }
     else if (result.SourceCount == 0)
     {
-      Message = $"The catalog lists {result.RequiredCount:N0} required files. Add a folder, archive, or disc image, then check.";
+      Message = $"The catalog lists {result.RequiredCount:N0} required files. Add a folder, archive, disc image, or MSIX, then check.";
       ShowLists = false;
     }
     else

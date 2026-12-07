@@ -38,6 +38,15 @@ internal static class ArchiveFormats
     return ForExtension(Path.GetExtension(path));
   }
 
+  public static bool IsZipContainer(string extension)
+  {
+    return extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)
+      || extension.Equals(".msix", StringComparison.OrdinalIgnoreCase)
+      || extension.Equals(".appx", StringComparison.OrdinalIgnoreCase)
+      || extension.Equals(".msixbundle", StringComparison.OrdinalIgnoreCase)
+      || extension.Equals(".appxbundle", StringComparison.OrdinalIgnoreCase);
+  }
+
   public static bool IsCabinetExtension(string extension)
   {
     if (extension.Equals(".cab", StringComparison.OrdinalIgnoreCase))
@@ -63,7 +72,7 @@ internal static class ArchiveFormats
 
   public static Guid[] ForExtension(string extension)
   {
-    if (extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
+    if (IsZipContainer(extension))
     {
       return new[] { Zip };
     }

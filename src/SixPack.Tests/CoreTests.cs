@@ -1189,6 +1189,97 @@ public class CoreTests
   }
 
   [Fact]
+  public void SevenZip_reads_an_msix_as_a_zip()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-msix-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    string packagePath = Path.Combine(root, "sample.msix");
+    try
+    {
+      using (FileStream stream = File.Create(packagePath))
+      using (System.IO.Compression.ZipArchive zip = new(stream, System.IO.Compression.ZipArchiveMode.Create))
+      {
+        System.IO.Compression.ZipArchiveEntry entry = zip.CreateEntry("VFS/ProgramFilesX86/HELLO.TXT");
+        using (Stream writer = entry.Open())
+        {
+          writer.Write("abc"u8);
+        }
+      }
+
+      SevenZipSourceOpener opener = new();
+      SourceDescription description = opener.Describe(packagePath);
+      Assert.Equal(SourceKind.Archive, description.Kind);
+      Assert.Equal("MSIX", description.Format);
+      int seen = 0;
+      opener.ReadEach(packagePath, (file, stream) =>
+      {
+        seen++;
+        using (StreamReader reader = new(stream))
+        {
+          Assert.Equal("sample.msix/VFS/ProgramFilesX86/HELLO.TXT", file.RelativePath);
+          Assert.Equal("abc", reader.ReadToEnd());
+        }
+      });
+      Assert.Equal(1, seen);
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
+  public void ReadEach_expands_an_msix_inside_a_bundle()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-bundle-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(root);
+    string bundlePath = Path.Combine(root, "sample.msixbundle");
+    try
+    {
+      using (MemoryStream package = new())
+      {
+        using (System.IO.Compression.ZipArchive inner = new(package, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+          System.IO.Compression.ZipArchiveEntry text = inner.CreateEntry("hello.txt");
+          using (Stream writer = text.Open())
+          {
+            writer.Write("abc"u8);
+          }
+        }
+
+        package.Position = 0;
+        using (FileStream stream = File.Create(bundlePath))
+        using (System.IO.Compression.ZipArchive outer = new(stream, System.IO.Compression.ZipArchiveMode.Create))
+        {
+          System.IO.Compression.ZipArchiveEntry nested = outer.CreateEntry("app.msix");
+          using (Stream writer = nested.Open())
+          {
+            package.CopyTo(writer);
+          }
+        }
+      }
+
+      SevenZipSourceOpener opener = new(inlineLimitBytes: 0);
+      Dictionary<string, string> seen = new(StringComparer.OrdinalIgnoreCase);
+      opener.ReadEach(bundlePath, (file, stream) =>
+      {
+        using (StreamReader reader = new(stream))
+        {
+          seen.Add(file.RelativePath, reader.ReadToEnd());
+        }
+      });
+      Assert.Equal("MSIX bundle", opener.Describe(bundlePath).Format);
+      Assert.Contains("sample.msixbundle/app.msix", seen.Keys);
+      Assert.Equal("abc", seen["sample.msixbundle/app.msix/hello.txt"]);
+      AssertScratchIsClear();
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
+
+  [Fact]
   public void ReadEach_expands_a_zip_inside_a_zip_and_deletes_temp_files()
   {
     string root = Path.Combine(Path.GetTempPath(), "sixpack-nested-" + Guid.NewGuid().ToString("n"));

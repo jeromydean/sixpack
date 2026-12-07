@@ -12,6 +12,10 @@ public sealed class SevenZipSourceOpener : ISourceOpener
   private static readonly Dictionary<string, string> Formats = new(StringComparer.OrdinalIgnoreCase)
   {
     [".zip"] = "Zip",
+    [".msix"] = "MSIX",
+    [".appx"] = "AppX",
+    [".msixbundle"] = "MSIX bundle",
+    [".appxbundle"] = "AppX bundle",
     [".7z"] = "7z",
     [".iso"] = "ISO",
     [".rar"] = "RAR",

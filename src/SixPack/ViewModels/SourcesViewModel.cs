@@ -12,7 +12,7 @@ public partial class SourcesViewModel : ViewModelBase
 {
   private static readonly DialogFileType[] ArchiveTypes =
   [
-    new DialogFileType("Archives and disc images", ["*.zip", "*.7z", "*.iso", "*.rar", "*.cab", "*.cab1", "*.cab2", "*.msi", "*.msm", "*.exe", "*.tar", "*.gz", "*.tgz", "*.bz2", "*.xz", "*.wim", "*.z"]),
+    new DialogFileType("Archives and disc images", ["*.zip", "*.7z", "*.iso", "*.msix", "*.appx", "*.msixbundle", "*.appxbundle", "*.rar", "*.cab", "*.cab1", "*.cab2", "*.msi", "*.msm", "*.exe", "*.tar", "*.gz", "*.tgz", "*.bz2", "*.xz", "*.wim", "*.z"]),
     new DialogFileType("All files", ["*.*"]),
   ];
 
@@ -55,7 +55,7 @@ public partial class SourcesViewModel : ViewModelBase
   [RelayCommand]
   private async Task AddArchiveAsync()
   {
-    IReadOnlyList<string> paths = await _dialogs.PickFilesAsync("Add an archive or disc image", ArchiveTypes);
+    IReadOnlyList<string> paths = await _dialogs.PickFilesAsync("Add an archive, disc image, or MSIX", ArchiveTypes);
     if (paths.Count == 0)
     {
       Status = "Choose a file on this computer.";
