@@ -2,21 +2,19 @@
 
 Written 2026-12-05. Measured detail stays in `docs/notes.md`. This list is the work still to do.
 
-The four items under "Package fixes" are bugs in the package we ship. They apply on every build. The items under "Choices" are optional, and the options page is where a user turns them on.
+The three items under "Package fixes" are bugs in the package we ship. They apply on every build. The items under "Choices" are optional, and the options page is where a user turns them on.
 
 ## Package fixes
 
-1. **SourceSafe still has no database it can open.** The disc `um.dat` is SourceSafe 5 (`UserManagement@Icarus`). The client reports that file as corrupt. The database it accepts is the SourceSafe 6 set setup wrote (`UserManagement@Microsoft`, `version.dat` = `06 00`, `SourceSafe DB06`), and those files are not on the media. They stay out of the public repo. The next choice is to generate a SourceSafe 6 database, or to keep SourceSafe from opening this empty one.
+1. **Retest the Visual Modeler registry dialog.** Help > About no longer shows `$VSADDIN_SCRIPT_PATH`. The REGEDIT dialog is the denied rewrite of `Rose.*` and those `CLSID` keys. `OleRegistryReadFixup` now reports success for those writes from `MSVM.EXE` only, without changing the hive. Rebuild, install, and open Visual Modeler. `docs/problems.md` in the private repo has the captures.
 
-2. **Retest the Visual Modeler registry dialog.** Help > About no longer shows `$VSADDIN_SCRIPT_PATH`. The REGEDIT dialog is the denied rewrite of `Rose.*` and those `CLSID` keys. `OleRegistryReadFixup` now reports success for those writes from `MSVM.EXE` only, without changing the hive. Rebuild, install, and open Visual Modeler. `docs/problems.md` in the private repo has the captures.
+2. **Give the measured settings a per-user place to write.** On a normal install, UAC redirects `ROSE.INI` and `VB.INI` into `VirtualStore`. Inside the package those writes are denied, so the settings never stick. Redirect the writes already measured. `foxuser` in FoxPro is the same class of file once a write to it has been recorded. Leave every other file read-only.
 
-3. **Give the measured settings a per-user place to write.** On a normal install, UAC redirects `ROSE.INI` and `VB.INI` into `VirtualStore`. Inside the package those writes are denied, so the settings never stick. Redirect the writes already measured. `foxuser` in FoxPro is the same class of file once a write to it has been recorded. Leave every other file read-only.
-
-4. **Check the Visual C++ debugger pair.** After Service Pack 6, a mismatched `DM.dll` and `TLLOC.dll` in `Common\MSDev98\Bin` leaves a debugged process that Task Manager cannot end. Both files are already catalog rows. Compare them with the Service Pack 6 pair. Replace `TLLOC.DLL` only when it is the older build. Leave the row alone when they already match.
+3. **Check the Visual C++ debugger pair.** After Service Pack 6, a mismatched `DM.dll` and `TLLOC.dll` in `Common\MSDev98\Bin` leaves a debugged process that Task Manager cannot end. Both files are already catalog rows. Compare them with the Service Pack 6 pair. Replace `TLLOC.DLL` only when it is the older build. Leave the row alone when they already match.
 
 ## Choices
 
-An options page in the wizard, before Build, lists these. Each one is off until the user turns it on. The page says what the choice changes. The four package fixes are not on this page.
+An options page in the wizard, before Build, lists these. Each one is off until the user turns it on. The page says what the choice changes. The three package fixes are not on this page.
 
 5. **Options page.** One step, or a section on Build, with a switch for each choice below. The choice is stored in `ISettingsStore` and passed into the build. A choice that needs files the user has not supplied shows up on the missing list the same way the mouse-wheel add-in does.
 
