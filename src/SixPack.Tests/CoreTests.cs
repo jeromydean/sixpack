@@ -16,6 +16,23 @@ namespace SixPack.Tests;
 public class CoreTests
 {
   [Fact]
+  public void SourceSafe_database_is_skipped_when_the_tools_are_absent()
+  {
+    string layout = Path.Combine(Path.GetTempPath(), "sixpack-vss-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(layout);
+    try
+    {
+      SourceSafeDatabase.Result result = SourceSafeDatabase.TryCreate(layout);
+      Assert.False(result.Ran);
+      Assert.False(result.Created);
+    }
+    finally
+    {
+      Directory.Delete(layout, recursive: true);
+    }
+  }
+
+  [Fact]
   public void Package_manifest_template_keeps_the_package_identity()
   {
     using Stream stream = PackageManifestTemplate.Open();

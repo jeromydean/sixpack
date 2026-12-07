@@ -19,6 +19,7 @@ public sealed class PackageBuilder : IPackageBuilder
     "RegLegacyFixups32.dll",
     "OleRegistryReadFixup32.dll",
     "MsdevResourceFixup32.dll",
+    "FileRedirectionFixup32.dll",
     "config.json",
   ];
 
@@ -72,6 +73,12 @@ public sealed class PackageBuilder : IPackageBuilder
     if (windowsWritten > 0)
     {
       Report(progress, $"Copied {windowsWritten:N0} Windows files.", headline: true);
+    }
+
+    SourceSafeDatabase.Result database = SourceSafeDatabase.TryCreate(layout);
+    if (database.Ran)
+    {
+      Report(progress, database.Message, isError: !database.Created, headline: true);
     }
 
     Report(progress, "Writing the manifest and registry.", headline: true);

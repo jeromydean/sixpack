@@ -1178,7 +1178,7 @@
     </Application>
     <Application
         Id="SSEXP"
-        Executable="VFS\ProgramFilesX86\Microsoft Visual Studio\Common\VSS\win32\SSEXP.exe"
+        Executable="PsfLauncher32.exe"
         EntryPoint="Windows.FullTrustApplication">
       <uap3:VisualElements
           BackgroundColor="transparent"
@@ -1280,7 +1280,7 @@
     </Application>
     <Application
         Id="SSADMIN"
-        Executable="VFS\ProgramFilesX86\Microsoft Visual Studio\Common\VSS\win32\SSADMIN.exe"
+        Executable="PsfLauncher32.exe"
         EntryPoint="Windows.FullTrustApplication">
       <uap3:VisualElements
           BackgroundColor="transparent"

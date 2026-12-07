@@ -14,6 +14,16 @@
       "id": "MSVM",
       "executable": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\Common\\Tools\\VS-Ent98\\vmodeler\\MSVM.exe",
       "workingDirectory": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\Common\\Tools\\VS-Ent98\\vmodeler"
+    },
+    {
+      "id": "SSEXP",
+      "executable": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\Common\\VSS\\win32\\SSEXP.exe",
+      "workingDirectory": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\Common\\VSS\\win32"
+    },
+    {
+      "id": "SSADMIN",
+      "executable": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\Common\\VSS\\win32\\SSADMIN.exe",
+      "workingDirectory": "VFS\\ProgramFilesX86\\Microsoft Visual Studio\\Common\\VSS\\win32"
     }
   ],
   "processes": [
@@ -25,6 +35,21 @@
       "fixups": [
         {
           "dll": "MsdevResourceFixup32.dll"
+        },
+        {
+          "dll": "FileRedirectionFixup32.dll",
+          "config": {
+            "redirectedPaths": {
+              "packageRelative": [
+                {
+                  "base": "VFS\\ProgramFilesX86\\Microsoft Visual Studio",
+                  "patterns": [
+                    ".*"
+                  ]
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -33,6 +58,21 @@
       "fixups": [
         {
           "dll": "OleRegistryReadFixup32.dll"
+        },
+        {
+          "dll": "FileRedirectionFixup32.dll",
+          "config": {
+            "redirectedPaths": {
+              "packageRelative": [
+                {
+                  "base": "VFS\\ProgramFilesX86\\Microsoft Visual Studio",
+                  "patterns": [
+                    ".*"
+                  ]
+                }
+              ]
+            }
+          }
         },
         {
           "dll": "RegLegacyFixups32.dll",
@@ -60,6 +100,21 @@
       "fixups": [
         {
           "dll": "OleRegistryReadFixup32.dll"
+        },
+        {
+          "dll": "FileRedirectionFixup32.dll",
+          "config": {
+            "redirectedPaths": {
+              "packageRelative": [
+                {
+                  "base": "VFS\\ProgramFilesX86\\Microsoft Visual Studio",
+                  "patterns": [
+                    ".*"
+                  ]
+                }
+              ]
+            }
+          }
         },
         {
           "dll": "RegLegacyFixups32.dll",
@@ -124,6 +179,66 @@
               ]
             }
           ]
+        }
+      ]
+    },
+    {
+      "executable": "SSEXP",
+      "fixups": [
+        {
+          "dll": "FileRedirectionFixup32.dll",
+          "config": {
+            "redirectedPaths": {
+              "packageRelative": [
+                {
+                  "base": "VFS\\ProgramFilesX86\\Microsoft Visual Studio",
+                  "patterns": [
+                    ".*"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "executable": "SSADMIN",
+      "fixups": [
+        {
+          "dll": "FileRedirectionFixup32.dll",
+          "config": {
+            "redirectedPaths": {
+              "packageRelative": [
+                {
+                  "base": "VFS\\ProgramFilesX86\\Microsoft Visual Studio",
+                  "patterns": [
+                    ".*"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "executable": "SS.exe",
+      "fixups": [
+        {
+          "dll": "FileRedirectionFixup32.dll",
+          "config": {
+            "redirectedPaths": {
+              "packageRelative": [
+                {
+                  "base": "VFS\\ProgramFilesX86\\Microsoft Visual Studio",
+                  "patterns": [
+                    ".*"
+                  ]
+                }
+              ]
+            }
+          }
         }
       ]
     }
