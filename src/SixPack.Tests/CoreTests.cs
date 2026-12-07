@@ -199,6 +199,161 @@ public class CoreTests
     }
   }
 
+  [Fact]
+  public void Package_icons_borrow_the_shortcut_icon_when_the_program_has_none()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-tiles-" + Guid.NewGuid().ToString("n"));
+    string layout = Path.Combine(root, "layout");
+    string iconDirectory = Path.Combine(layout, "VFS", "ProgramFilesX86", "Microsoft Visual Studio", "Common", "VSS", "win32");
+    Directory.CreateDirectory(iconDirectory);
+    Directory.CreateDirectory(Path.Combine(layout, "VFS", "Common Programs", "Visual Studio 6"));
+    try
+    {
+      File.WriteAllBytes(Path.Combine(layout, "VFS", "ANALYZE.exe"), Encoding.ASCII.GetBytes("MZ"));
+      File.WriteAllBytes(Path.Combine(iconDirectory, "ssadmin.exe"), TwoIconExecutable());
+      File.WriteAllBytes(
+        Path.Combine(layout, "VFS", "Common Programs", "Visual Studio 6", "Analyze VSS DB.lnk"),
+        Shortcut(@"C:\Program Files (x86)\Microsoft Visual Studio\Common\VSS\win32\ssadmin.exe", 1));
+      string manifestPath = Path.Combine(layout, "AppxManifest.xml");
+      File.WriteAllText(manifestPath, """
+        <Package>
+          <Applications>
+            <Application Id="ANALYZE00" Executable="VFS\ANALYZE.exe">
+              <VisualElements DisplayName="Analyze VSS DB" Square44x44Logo="Assets\ANALYZE00-Square44x44Logo.png" />
+            </Application>
+          </Applications>
+        </Package>
+        """);
+      using (Stream logo = LogoTiles.Open())
+      {
+        LogoTiles.WriteAssets(Path.Combine(layout, "Assets"), logo, ["ANALYZE00-Square44x44Logo.png"]);
+      }
+
+      PackageIcons.Result result = PackageIcons.Replace(layout, manifestPath, psfDirectory: null);
+      Assert.Equal(1, result.FromPrograms);
+      Assert.Equal(0, result.KeptLogo);
+      LogoTiles.RgbaImage tile = LogoTiles.Decode(File.ReadAllBytes(Path.Combine(layout, "Assets", "ANALYZE00-Square44x44Logo.png")));
+      Assert.Equal(0, tile.Pixels[0]);
+      Assert.Equal(255, tile.Pixels[1]);
+    }
+    finally
+    {
+      if (Directory.Exists(root))
+      {
+        Directory.Delete(root, recursive: true);
+      }
+    }
+  }
+
+  private static byte[] Shortcut(string iconPath, int iconIndex)
+  {
+    byte[] icon = Encoding.Unicode.GetBytes(iconPath);
+    byte[] file = new byte[0x4C + 2 + icon.Length];
+    WriteLe(file, 0, 0x4C, 4);
+    WriteLe(file, 0x14, 0xC0, 4);
+    WriteLe(file, 0x38, iconIndex, 4);
+    WriteLe(file, 0x4C, iconPath.Length, 2);
+    icon.CopyTo(file, 0x4E);
+    return file;
+  }
+
+  private static byte[] TwoIconExecutable()
+  {
+    byte[] red = IconDib(red: 255, green: 0);
+    byte[] green = IconDib(red: 0, green: 255);
+    byte[] firstGroup = IconGroup(1);
+    byte[] secondGroup = IconGroup(2);
+    byte[] blob = new byte[424];
+    WriteDirectory(blob, 0, 0, 2);
+    WriteEntry(blob, 16, 3, 32, subdirectory: true);
+    WriteEntry(blob, 24, 14, 112, subdirectory: true);
+    WriteDirectory(blob, 32, 0, 2);
+    WriteEntry(blob, 48, 1, 64, subdirectory: true);
+    WriteEntry(blob, 56, 2, 88, subdirectory: true);
+    WriteDirectory(blob, 64, 0, 1);
+    WriteEntry(blob, 80, 0x0409, 192, subdirectory: false);
+    WriteDirectory(blob, 88, 0, 1);
+    WriteEntry(blob, 104, 0x0409, 208, subdirectory: false);
+    WriteDirectory(blob, 112, 0, 2);
+    WriteEntry(blob, 128, 1, 144, subdirectory: true);
+    WriteEntry(blob, 136, 2, 168, subdirectory: true);
+    WriteDirectory(blob, 144, 0, 1);
+    WriteEntry(blob, 160, 0x0409, 224, subdirectory: false);
+    WriteDirectory(blob, 168, 0, 1);
+    WriteEntry(blob, 184, 0x0409, 240, subdirectory: false);
+    WriteLe(blob, 192, 0x1000 + 296, 4);
+    WriteLe(blob, 196, red.Length, 4);
+    WriteLe(blob, 208, 0x1000 + 360, 4);
+    WriteLe(blob, 212, green.Length, 4);
+    WriteLe(blob, 224, 0x1000 + 256, 4);
+    WriteLe(blob, 228, firstGroup.Length, 4);
+    WriteLe(blob, 240, 0x1000 + 276, 4);
+    WriteLe(blob, 244, secondGroup.Length, 4);
+    firstGroup.CopyTo(blob, 256);
+    secondGroup.CopyTo(blob, 276);
+    red.CopyTo(blob, 296);
+    green.CopyTo(blob, 360);
+
+    byte[] file = new byte[0x400];
+    file[0] = (byte)'M';
+    file[1] = (byte)'Z';
+    WriteLe(file, 0x3C, 0x80, 4);
+    WriteLe(file, 0x80, 0x00004550, 4);
+    WriteLe(file, 0x84, 0x014C, 2);
+    WriteLe(file, 0x86, 1, 2);
+    WriteLe(file, 0x94, 0xE0, 2);
+    WriteLe(file, 0x98, 0x10B, 2);
+    WriteLe(file, 0xB4, 0x1000, 4);
+    WriteLe(file, 0xB8, 0x200, 4);
+    WriteLe(file, 0xD0, 0x2000, 4);
+    WriteLe(file, 0xD4, 0x200, 4);
+    WriteLe(file, 0xDC, 3, 2);
+    WriteLe(file, 0xF4, 16, 4);
+    WriteLe(file, 0x108, 0x1000, 4);
+    WriteLe(file, 0x10C, blob.Length, 4);
+    byte[] name = Encoding.ASCII.GetBytes(".rsrc");
+    name.CopyTo(file, 0x178);
+    WriteLe(file, 0x180, blob.Length, 4);
+    WriteLe(file, 0x184, 0x1000, 4);
+    WriteLe(file, 0x188, 0x200, 4);
+    WriteLe(file, 0x18C, 0x200, 4);
+    blob.CopyTo(file, 0x200);
+    return file;
+  }
+
+  private static byte[] IconDib(int red, int green)
+  {
+    byte[] dib = new byte[64];
+    WriteLe(dib, 0, 40, 4);
+    WriteLe(dib, 4, 2, 4);
+    WriteLe(dib, 8, 4, 4);
+    WriteLe(dib, 12, 1, 2);
+    WriteLe(dib, 14, 32, 2);
+    dib[48] = 0;
+    dib[49] = (byte)green;
+    dib[50] = (byte)red;
+    dib[51] = 255;
+    dib[52] = 0;
+    dib[53] = (byte)green;
+    dib[54] = (byte)red;
+    dib[55] = 255;
+    return dib;
+  }
+
+  private static byte[] IconGroup(int id)
+  {
+    byte[] group = new byte[20];
+    WriteLe(group, 2, 1, 2);
+    WriteLe(group, 4, 1, 2);
+    group[6] = 2;
+    group[7] = 2;
+    WriteLe(group, 10, 1, 2);
+    WriteLe(group, 12, 32, 2);
+    WriteLe(group, 14, 64, 4);
+    WriteLe(group, 18, id, 2);
+    return group;
+  }
+
   private static byte[] IconExecutable()
   {
     byte[] dib = new byte[64];
