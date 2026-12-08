@@ -41,5 +41,3 @@ An options page in the wizard, before Build, lists these. Each one is off until 
 13. **`MFCANS32.DLL`.** `Common\VSS\win32\SSVB.DLL` imports it. It is not on the three discs. Check `SysWOW64` and `System32` on a machine that has it. VB6 itself loads SourceSafe through `VBSCC.DLL`. Confirm whether Tools > SourceSafe needs `SSVB.DLL` before adding a catalog row.
 
 14. **Retest Visual C++ and FoxPro** in the x64 package after the package fixes above. `tests\vc6\Hello.dsw` is the C++ check.
-
-15. **Keep the disc bytes in the package.** `ROSE.INI` and `Common/VSS/srcsafe.ini` are packed with the setup lines added, so those hashes are not the catalog hashes. A match that uses only an MSIX then reports both missing. Also write the disc bytes into the package, at any extra VFS path, so those hashes are present and a later build can be made from an existing package. The paths the programs open stay the edited files.

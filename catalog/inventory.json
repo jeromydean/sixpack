@@ -4,7 +4,7 @@
   "version": "1.0.0.0",
   "architecture": "x64",
   "root": "VFS",
-  "fileCount": 7541,
+  "fileCount": 7542,
   "files": [
     {
       "path": "AppData/Microsoft/Visual Studio/toolbox.tbd",
@@ -43324,6 +43324,12 @@
       "path": "SendTo/Web_Publishing_Wizard.lnk",
       "sha256": "a40ee2844c82d82f6596bd5ae52b559e7d58bd52234694f6e87ae4ff66c31385",
       "size": 1032,
+      "required": false
+    },
+    {
+      "path": "SixPack/ROSE.INI",
+      "sha256": "89f029cd5b2196d3fdc5c753db3b56a4b4087dcc7bb6714d361db90e16a51d86",
+      "size": 6063,
       "required": false
     },
     {

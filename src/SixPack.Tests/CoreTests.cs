@@ -245,6 +245,48 @@ public class CoreTests
     }
   }
 
+  [Fact]
+  public void Package_icons_use_the_second_ssadmin_icon_for_analyze()
+  {
+    string root = Path.Combine(Path.GetTempPath(), "sixpack-analyze-" + Guid.NewGuid().ToString("n"));
+    string layout = Path.Combine(root, "layout");
+    string directory = Path.Combine(layout, "VFS", "ProgramFilesX86", "Microsoft Visual Studio", "Common", "VSS", "win32");
+    Directory.CreateDirectory(directory);
+    try
+    {
+      File.WriteAllBytes(Path.Combine(directory, "ANALYZE.exe"), Encoding.ASCII.GetBytes("MZ"));
+      File.WriteAllBytes(Path.Combine(directory, "SSADMIN.exe"), TwoIconExecutable());
+      string manifestPath = Path.Combine(layout, "AppxManifest.xml");
+      File.WriteAllText(manifestPath, """
+        <Package>
+          <Applications>
+            <Application Id="ANALYZE" Executable="VFS\ProgramFilesX86\Microsoft Visual Studio\Common\VSS\win32\ANALYZE.exe">
+              <VisualElements DisplayName="Analyze &amp; Fix VSS DB" Square44x44Logo="Assets\ANALYZE-Square44x44Logo.png" />
+            </Application>
+          </Applications>
+        </Package>
+        """);
+      using (Stream logo = LogoTiles.Open())
+      {
+        LogoTiles.WriteAssets(Path.Combine(layout, "Assets"), logo, ["ANALYZE-Square44x44Logo.png"]);
+      }
+
+      PackageIcons.Result result = PackageIcons.Replace(layout, manifestPath, psfDirectory: null);
+      Assert.Equal(1, result.FromPrograms);
+      Assert.Equal(0, result.KeptLogo);
+      LogoTiles.RgbaImage tile = LogoTiles.Decode(File.ReadAllBytes(Path.Combine(layout, "Assets", "ANALYZE-Square44x44Logo.png")));
+      Assert.Equal(0, tile.Pixels[0]);
+      Assert.Equal(255, tile.Pixels[1]);
+    }
+    finally
+    {
+      if (Directory.Exists(root))
+      {
+        Directory.Delete(root, recursive: true);
+      }
+    }
+  }
+
   private static byte[] Shortcut(string iconPath, int iconIndex)
   {
     byte[] icon = Encoding.Unicode.GetBytes(iconPath);
@@ -472,6 +514,7 @@ public class CoreTests
         new InventoryEntry("a/one.txt", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", 3, true),
         new InventoryEntry("b/two.txt", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", 3, true),
         new InventoryEntry("ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VS-Ent98/vmodeler/ROSE.INI", roseHash, roseBytes.Length, true),
+        new InventoryEntry("SixPack/ROSE.INI", roseHash, roseBytes.Length, false),
         new InventoryEntry("Windows/mdm.ini", mdm.Sha256, mdm.Size, true),
         new InventoryEntry("Windows/ddcerr.log", EmptyFiles.Sha256, 0, true),
         new InventoryEntry("missing.txt", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1, true),
@@ -484,6 +527,7 @@ public class CoreTests
       string roseText = Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(layout, "VFS", "ProgramFilesX86", "Microsoft Visual Studio", "Common", "Tools", "VS-Ent98", "vmodeler", "ROSE.INI")));
       Assert.Contains("VisibilityAsIcons=Yes", roseText, StringComparison.Ordinal);
       Assert.Contains("Other=1", roseText, StringComparison.Ordinal);
+      Assert.Equal(roseBytes, File.ReadAllBytes(Path.Combine(layout, "VFS", "SixPack", "ROSE.INI")));
       Assert.Equal(mdm.Content, File.ReadAllBytes(Path.Combine(layout, "VFS", "Windows", "mdm.ini")));
       Assert.Empty(File.ReadAllBytes(Path.Combine(layout, "VFS", "Windows", "ddcerr.log")));
       Assert.Null(result.PackagePath);
@@ -646,6 +690,10 @@ public class CoreTests
     Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VS-Ent98/vmodeler/ROSE.INI"
       && entry.Sha256 == "89f029cd5b2196d3fdc5c753db3b56a4b4087dcc7bb6714d361db90e16a51d86"
       && entry.Size == 6063);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "SixPack/ROSE.INI"
+      && entry.Sha256 == "89f029cd5b2196d3fdc5c753db3b56a4b4087dcc7bb6714d361db90e16a51d86"
+      && entry.Size == 6063
+      && !entry.Required);
     Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/srcsafe.ini"
       && entry.Sha256 == "905253b2e5cf9d85408e188b078c18ea09e8752a88b9ddaedfbd286d4a402669"
       && entry.Size == 1068);

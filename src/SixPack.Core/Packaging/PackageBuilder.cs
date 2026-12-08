@@ -395,10 +395,15 @@ public sealed class PackageBuilder : IPackageBuilder
     return Path.Combine(layout, "VFS", trimmed);
   }
 
+  private static bool IsRoseIni(string relativePath)
+  {
+    return relativePath.Replace('\\', '/').EndsWith("/vmodeler/ROSE.INI", StringComparison.OrdinalIgnoreCase);
+  }
+
   private static bool NeedsInstalledText(string relativePath)
   {
     string normalized = relativePath.Replace('\\', '/');
-    if (normalized.EndsWith("/vmodeler/ROSE.INI", StringComparison.OrdinalIgnoreCase))
+    if (IsRoseIni(normalized))
     {
       return true;
     }

@@ -51,6 +51,11 @@ internal static class PackageIcons
         BorrowShortcutIcon(layout, shortcuts, DisplayName(application), cache, ref program, ref iconIndex, ref iconIsResource);
       }
 
+      if (program.Count == 0)
+      {
+        BorrowAnalyzeIcon(layout, executable, cache, ref program, ref iconIndex, ref iconIsResource);
+      }
+
       foreach (string logo in LogoAttributes(application))
       {
         if (!written.Add(Path.GetFileName(logo)))
@@ -225,6 +230,37 @@ internal static class PackageIcons
     program = borrowed;
     iconIsResource = shortcut.Index < 0;
     iconIndex = Math.Abs(shortcut.Index);
+  }
+
+  private static void BorrowAnalyzeIcon(
+    string layout,
+    string executable,
+    Dictionary<string, IReadOnlyList<PeIcons.Group>> cache,
+    ref IReadOnlyList<PeIcons.Group> program,
+    ref int iconIndex,
+    ref bool iconIsResource)
+  {
+    string normalized = executable.Replace('/', '\\');
+    if (!normalized.EndsWith("\\ANALYZE.exe", StringComparison.OrdinalIgnoreCase))
+    {
+      return;
+    }
+
+    string? directory = Path.GetDirectoryName(normalized);
+    if (string.IsNullOrEmpty(directory))
+    {
+      return;
+    }
+
+    IReadOnlyList<PeIcons.Group> borrowed = Groups(layout, Path.Combine(directory, "SSADMIN.exe"), cache);
+    if (borrowed.Count < 2)
+    {
+      return;
+    }
+
+    program = borrowed;
+    iconIndex = 1;
+    iconIsResource = false;
   }
 
   private static string DisplayName(XmlElement application)
