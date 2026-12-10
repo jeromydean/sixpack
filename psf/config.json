@@ -99,9 +99,6 @@
       "executable": "VB6",
       "fixups": [
         {
-          "dll": "OleRegistryReadFixup32.dll"
-        },
-        {
           "dll": "FileRedirectionFixup32.dll",
           "config": {
             "redirectedPaths": {
@@ -179,6 +176,9 @@
               ]
             }
           ]
+        },
+        {
+          "dll": "OleRegistryReadFixup32.dll"
         }
       ]
     },
