@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using SixPack.Core.Hashing;
 using SixPack.Core.Inventory;
+using SixPack.Core.Options;
 using SixPack.Core.Sources;
 
 namespace SixPack.Core.Matching;
@@ -42,7 +43,12 @@ public sealed class MatchService : IMatchService
     RememberedCleared?.Invoke(this, EventArgs.Empty);
   }
 
-  public MatchResult Match(IReadOnlyList<string> sourcePaths, IProgress<MatchProgress>? progress = null, CancellationToken cancellationToken = default)
+  public MatchResult Match(IReadOnlyList<string> sourcePaths, IProgress<MatchProgress>? progress = null, CancellationToken cancellationToken = default, IReadOnlyCollection<string>? enabledOptions = null)
+  {
+    return Match(sourcePaths, progress, cancellationToken, PackageOptionSelection.For(enabledOptions));
+  }
+
+  internal MatchResult Match(IReadOnlyList<string> sourcePaths, IProgress<MatchProgress>? progress, CancellationToken cancellationToken, PackageOptionSelection selection)
   {
     if (!_inventory.IsPublished || _inventory.Entries.Count == 0)
     {
@@ -56,11 +62,17 @@ public sealed class MatchService : IMatchService
     int createdSetup = 0;
     foreach (InventoryEntry entry in _inventory.Entries)
     {
-      if (EmptyFiles.CanCreate(entry))
+      if (selection.Omits(entry.RelativePath))
       {
-        if (entry.Required)
+        continue;
+      }
+
+      InventoryEntry current = selection.Apply(entry);
+      if (EmptyFiles.CanCreate(current))
+      {
+        if (current.Required)
         {
-          found.Add(entry);
+          found.Add(current);
           foundRequired++;
           createdEmpty++;
         }
@@ -68,10 +80,10 @@ public sealed class MatchService : IMatchService
         continue;
       }
 
-      if (CreatedFiles.CanCreate(entry))
+      if (CreatedFiles.CanCreate(current))
       {
-        found.Add(entry);
-        if (entry.Required)
+        found.Add(current);
+        if (current.Required)
         {
           foundRequired++;
           createdSetup++;
@@ -80,13 +92,13 @@ public sealed class MatchService : IMatchService
         continue;
       }
 
-      if (!remaining.TryGetValue(entry.Sha256, out Queue<InventoryEntry>? queue))
+      if (!remaining.TryGetValue(current.Sha256, out Queue<InventoryEntry>? queue))
       {
         queue = new Queue<InventoryEntry>();
-        remaining.Add(entry.Sha256, queue);
+        remaining.Add(current.Sha256, queue);
       }
 
-      queue.Enqueue(entry);
+      queue.Enqueue(current);
     }
 
     DropRemovedSources(sourcePaths);
@@ -149,7 +161,19 @@ public sealed class MatchService : IMatchService
     }
 
     List<InventoryEntry> missingRequired = missing.Where(entry => entry.Required).ToList();
-    int requiredCount = _inventory.Entries.Count(entry => entry.Required);
+    int requiredCount = 0;
+    foreach (InventoryEntry entry in _inventory.Entries)
+    {
+      if (selection.Omits(entry.RelativePath))
+      {
+        continue;
+      }
+
+      if (selection.Apply(entry).Required)
+      {
+        requiredCount++;
+      }
+    }
     int foundRequiredCount = found.Count(entry => entry.Required);
     string message = missingRequired.Count == 0
       ? "Every required file was found."

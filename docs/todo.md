@@ -2,7 +2,7 @@
 
 Written 2026-12-05. Measured detail stays in `docs/notes.md`. This list is the work still to do.
 
-The three items under "Package fixes" are bugs in the package we ship. They apply on every build. The items under "Choices" are optional, and the options page is where a user turns them on.
+The three items under "Package fixes" are bugs in the package we ship. They apply on every build. The items under "Choices" are optional. The options page, the step after Welcome, is where a user turns them on.
 
 ## Package fixes
 
@@ -14,9 +14,9 @@ The three items under "Package fixes" are bugs in the package we ship. They appl
 
 ## Choices
 
-An options page in the wizard, before Build, lists these. Each one is off until the user turns it on. The page says what the choice changes. The three package fixes are not on this page.
+The options page is the wizard step after Welcome. Each choice is off until the user turns it on. The page says what the choice changes. The three package fixes are not on this page.
 
-5. **Options page.** One step, or a section on Build, with a switch for each choice below. The choice is stored in `ISettingsStore` and passed into the build. A choice that needs files the user has not supplied shows up on the missing list the same way the mouse-wheel add-in does.
+5. **Options page.** A choice is a `PackageOption`: files it adds, files it replaces, registry keys it keeps, and lines it adds to a created file. The choice is stored in `ISettingsStore` and passed into the match and the build. The mouse-wheel add-in is the first one. Off leaves `VB6IDEMouseWheelAddin.dll` out of the package, omits its line from `Windows/VBAddin.INI`, and removes its class, type library, and interface keys from `Registry.dat`. On requires the DLL, and a missing file shows up on the match list. The choices below are not on the page yet.
 
 6. **DPI scaling for the designers.** `VB6.EXE` and `MSDEV.EXE` are DPI-unaware, and Windows stretches them, which makes the form designer sluggish and the designed sizes disagree with the running form. Turning scaling off for those two programs makes the designer accurate and makes the window small on a high-DPI screen. Default off.
 
@@ -26,7 +26,7 @@ An options page in the wizard, before Build, lists these. Each one is off until 
 
 9. **Visual C++ 6.0 Processor Pack, as an optional slipstream.** The pack adds the MMX, SSE, and 3DNow! intrinsic headers and its own `C2.DLL` back end. Microsoft shipped it for Service Pack 5 only. Installing Service Pack 6 removes it, and the pack's own setup stops when `HKLM\SOFTWARE\Microsoft\VisualStudio\6.0\ServicePacks` says 6 (KB 872907). SixPack does not run that setup and does not change that registry value.
 
-   The catalog `C2.DLL` is already the Service Pack 6 back end. Service Pack 6 ships it as `msvcep.dll`, and the Service Pack 6 installer copies that file onto `VC98\Bin\C2.DLL`. The Processor Pack's `C2.DLL` is a different file. Turning the option on means overlaying the pack's headers and, only if a compile test passes, its `C2.DLL` in place of the Service Pack 6 row.
+   The catalog `C2.DLL` is already the Service Pack 6 back end. Service Pack 6 ships it as `msvcep.dll`, and the Service Pack 6 installer copies that file onto `VC98\Bin\C2.DLL`. The Processor Pack's `C2.DLL` is a different file. Turning the option on means a `PackageOption` whose replacements are the pack's headers and its `C2.DLL`, plus the registry keys those files need. The catalog path stays; the option supplies the other hash and size. Add the switch after the files and keys are measured and a small intrinsic compiles.
 
    Before the switch exists, diff the pack against the Service Pack 6 files and compile a small file that uses an intrinsic. One public portable-install note says a raw Service Pack 6 extract fails with `C1900` (front end `19991026`, back end `19970710`) until the pack's `C2.DLL` is copied over. That extract never did the installer's `msvcep.dll` rename, which this catalog already has, so that report is not a reason to replace the row on its own. The user's copy of the pack is the source, the same way the service packs are. The files stay out of the repository.
 

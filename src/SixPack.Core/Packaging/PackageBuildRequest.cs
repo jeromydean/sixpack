@@ -8,4 +8,5 @@ public sealed record PackageBuildRequest(
   string? PfxPassword = null,
   bool Pack = true,
   string? PsfDirectory = null,
-  string? Version = null);
+  string? Version = null,
+  IReadOnlyCollection<string>? EnabledOptions = null);

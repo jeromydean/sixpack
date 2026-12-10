@@ -12,12 +12,14 @@ public partial class MainWindowViewModel : ViewModelBase
   public MainWindowViewModel(
     IWizardNavigator navigator,
     WelcomeViewModel welcome,
+    OptionsViewModel options,
     SourcesViewModel sources,
     MatchViewModel match,
     CertificateViewModel certificate,
     BuildViewModel build)
   {
     Welcome = welcome;
+    Options = options;
     Sources = sources;
     Match = match;
     Certificate = certificate;
@@ -25,6 +27,7 @@ public partial class MainWindowViewModel : ViewModelBase
     _pages =
     [
       welcome,
+      options,
       sources,
       match,
       certificate,
@@ -33,16 +36,19 @@ public partial class MainWindowViewModel : ViewModelBase
     Steps =
     [
       new WizardStepItem(WizardStep.Welcome, 1, "Welcome", "#4EB4F0", PackIconMaterialKind.HomeOutline, Select),
-      new WizardStepItem(WizardStep.Sources, 2, "Sources", "#7C5CBF", PackIconMaterialKind.FolderMultipleOutline, Select),
-      new WizardStepItem(WizardStep.Match, 3, "Match", "#2F8FD6", PackIconMaterialKind.FileSearchOutline, Select),
-      new WizardStepItem(WizardStep.Certificate, 4, "Certificate", "#3E9B4F", PackIconMaterialKind.CertificateOutline, Select),
-      new WizardStepItem(WizardStep.Build, 5, "Build", "#E8872E", PackIconMaterialKind.PackageVariantClosed, Select),
+      new WizardStepItem(WizardStep.Options, 2, "Options", "#E2B43A", PackIconMaterialKind.CogOutline, Select),
+      new WizardStepItem(WizardStep.Sources, 3, "Sources", "#7C5CBF", PackIconMaterialKind.FolderMultipleOutline, Select),
+      new WizardStepItem(WizardStep.Match, 4, "Match", "#2F8FD6", PackIconMaterialKind.FileSearchOutline, Select),
+      new WizardStepItem(WizardStep.Certificate, 5, "Certificate", "#3E9B4F", PackIconMaterialKind.CertificateOutline, Select),
+      new WizardStepItem(WizardStep.Build, 6, "Build", "#E8872E", PackIconMaterialKind.PackageVariantClosed, Select),
     ];
     navigator.GoToRequested += Select;
     Select(WizardStep.Welcome);
   }
 
   public WelcomeViewModel Welcome { get; }
+
+  public OptionsViewModel Options { get; }
 
   public SourcesViewModel Sources { get; }
 

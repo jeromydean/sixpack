@@ -7,7 +7,9 @@ using SixPack.Core.Certificates;
 using SixPack.Core.Hashing;
 using SixPack.Core.Inventory;
 using SixPack.Core.Matching;
+using SixPack.Core.Options;
 using SixPack.Core.Packaging;
+using SixPack.Core.Settings;
 using SixPack.Core.Sources;
 using SixPack.Sources.SevenZip;
 
@@ -540,7 +542,10 @@ public class CoreTests
       Assert.Equal("2.0.0.0", (string?)identity.Attribute("Version"));
       XElement display = manifest.Descendants().Single(element => element.Name.LocalName == "PublisherDisplayName");
       Assert.Equal("Layout Test", display.Value);
-      byte[] registry = File.ReadAllBytes(Path.Combine(layout, "Registry.dat"));
+      string registryPath = Path.Combine(layout, "Registry.dat");
+      byte[] registry = File.ReadAllBytes(registryPath);
+      Assert.False(OptionalRegistry.ContainsKey(registryPath, @"REGISTRY\MACHINE\SOFTWARE\Classes\VB6IDEMouseWheelAddin.Connect"));
+      Assert.True(OptionalRegistry.ContainsKey(registryPath, @"REGISTRY\MACHINE\SOFTWARE\Classes\.bas"));
       Assert.Equal((byte)'r', registry[0]);
       Assert.Equal((byte)'e', registry[1]);
       Assert.Equal((byte)'g', registry[2]);
@@ -690,9 +695,13 @@ public class CoreTests
     Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/Tools/VS-Ent98/vmodeler/ROSE.INI"
       && entry.Sha256 == "89f029cd5b2196d3fdc5c753db3b56a4b4087dcc7bb6714d361db90e16a51d86"
       && entry.Size == 6063);
-    Assert.Contains(inventory.Entries, entry => entry.RelativePath == "SixPack/ROSE.INI"
+      Assert.Contains(inventory.Entries, entry => entry.RelativePath == "SixPack/ROSE.INI"
       && entry.Sha256 == "89f029cd5b2196d3fdc5c753db3b56a4b4087dcc7bb6714d361db90e16a51d86"
       && entry.Size == 6063
+      && !entry.Required);
+    Assert.Contains(inventory.Entries, entry => entry.RelativePath == PackageOptions.MouseWheel.AddedFiles[0]
+      && entry.Sha256 == "dd5d0f9db6b3c1fc565551298bb39517d30406933bb37c3297705dae923eec14"
+      && entry.Size == 36864
       && !entry.Required);
     Assert.Contains(inventory.Entries, entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/Common/VSS/srcsafe.ini"
       && entry.Sha256 == "905253b2e5cf9d85408e188b078c18ea09e8752a88b9ddaedfbd286d4a402669"
@@ -871,6 +880,202 @@ public class CoreTests
     Assert.DoesNotContain("MICROS~2", ascii, StringComparison.Ordinal);
     Assert.DoesNotContain("desktop-osft8tg", ascii, StringComparison.OrdinalIgnoreCase);
     Assert.DoesNotContain("S-1-5-21-1678516655-2944898213-524661087-1001", ascii, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void Match_requires_the_mouse_wheel_dll_only_when_asked()
+  {
+    string dllPath = PackageOptions.MouseWheel.AddedFiles[0];
+    InventoryEntry dll = new(dllPath, "dd5d0f9db6b3c1fc565551298bb39517d30406933bb37c3297705dae923eec14", 36864, false);
+    InventoryEntry other = new("needed.txt", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1, true);
+    MatchService match = new(new UnusedOpener(), new Sha256FileHasher(), new MemoryInventory([dll, other]));
+    MatchResult off = match.Match([]);
+    Assert.Equal(1, off.RequiredCount);
+    Assert.DoesNotContain(off.Missing, entry => entry.RelativePath == dllPath);
+    MatchResult on = match.Match([], enabledOptions: [PackageOptions.MouseWheelId]);
+    Assert.Equal(2, on.RequiredCount);
+    Assert.Contains(on.Missing, entry => entry.RelativePath == dllPath && entry.Required);
+    Assert.Contains(on.Missing, entry => entry.RelativePath == "needed.txt");
+  }
+
+  [Fact]
+  public void Package_builder_includes_the_mouse_wheel_addin_only_when_asked()
+  {
+    string source = Path.Combine(Path.GetTempPath(), "sixpack-wheel-src-" + Guid.NewGuid().ToString("n"));
+    string outputOff = Path.Combine(Path.GetTempPath(), "sixpack-wheel-off-" + Guid.NewGuid().ToString("n"));
+    string outputOn = Path.Combine(Path.GetTempPath(), "sixpack-wheel-on-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(source);
+    try
+    {
+      byte[] dll = Encoding.ASCII.GetBytes("wheel");
+      File.WriteAllBytes(Path.Combine(source, "VB6IDEMouseWheelAddin.dll"), dll);
+      string hash;
+      using (MemoryStream stream = new(dll))
+      {
+        hash = new Sha256FileHasher().Hash(stream);
+      }
+
+      CreatedFiles.CreatedFile ini = CreatedFiles.Files.Single(file => file.Name == "VBAddin.INI");
+      string iniLine = PackageOptions.MouseWheel.TextLines[0].Line;
+      MemoryInventory inventory = new(
+      [
+        new InventoryEntry(PackageOptions.MouseWheel.AddedFiles[0], hash, dll.Length, false),
+        new InventoryEntry("Windows/VBAddin.INI", ini.Sha256, ini.Size, true),
+        new InventoryEntry("missing.txt", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1, true),
+      ]);
+      PackageBuilder builder = new(new SevenZipSourceOpener(), new Sha256FileHasher(), inventory);
+      PackageBuildResult off = builder.Build(new PackageBuildRequest([source], outputOff, "CN=Layout Test", Pack: false));
+      string dllPath = Path.Combine("VFS", "ProgramFilesX86", "Microsoft Visual Studio", "VB98", "VB6IDEMouseWheelAddin.dll");
+      Assert.False(File.Exists(Path.Combine(off.LayoutDirectory, dllPath)));
+      string offIni = Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(off.LayoutDirectory, "VFS", "Windows", "VBAddin.INI")));
+      Assert.Contains("[Add-Ins32]", offIni, StringComparison.Ordinal);
+      Assert.DoesNotContain(iniLine, offIni, StringComparison.Ordinal);
+      Assert.DoesNotContain(off.Missing, entry => entry.RelativePath == PackageOptions.MouseWheel.AddedFiles[0]);
+      string offRegistry = Path.Combine(off.LayoutDirectory, "Registry.dat");
+      Assert.False(OptionalRegistry.ContainsKey(offRegistry, @"REGISTRY\MACHINE\SOFTWARE\Classes\VB6IDEMouseWheelAddin.Connect"));
+      Assert.False(OptionalRegistry.ContainsKey(offRegistry, @"REGISTRY\MACHINE\SOFTWARE\Classes\TypeLib\{1B45A1FF-B7A8-4D8D-9221-427693E491B2}"));
+      Assert.False(OptionalRegistry.ContainsKey(offRegistry, @"REGISTRY\MACHINE\SOFTWARE\Classes\Interface\{3AB8D407-9177-4E4D-B49F-F59B69E2FF54}"));
+      Assert.False(OptionalRegistry.ContainsKey(offRegistry, @"REGISTRY\MACHINE\SOFTWARE\Classes\WOW6432Node\CLSID\{C3A92F28-6ABC-444C-BFCB-07DE046E7B5E}"));
+      Assert.False(OptionalRegistry.ContainsKey(offRegistry, @"REGISTRY\MACHINE\SOFTWARE\Classes\WOW6432Node\Interface\{3AB8D407-9177-4E4D-B49F-F59B69E2FF54}"));
+      Assert.True(OptionalRegistry.ContainsKey(offRegistry, @"REGISTRY\MACHINE\SOFTWARE\Classes\.bas"));
+
+      PackageBuildResult on = builder.Build(new PackageBuildRequest([source], outputOn, "CN=Layout Test", Pack: false, EnabledOptions: [PackageOptions.MouseWheelId]));
+      Assert.Equal(dll, File.ReadAllBytes(Path.Combine(on.LayoutDirectory, dllPath)));
+      string onIni = Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(on.LayoutDirectory, "VFS", "Windows", "VBAddin.INI")));
+      Assert.Contains(iniLine, onIni, StringComparison.Ordinal);
+      Assert.DoesNotContain(on.Missing, entry => entry.RelativePath == PackageOptions.MouseWheel.AddedFiles[0]);
+      string onRegistry = Path.Combine(on.LayoutDirectory, "Registry.dat");
+      Assert.True(OptionalRegistry.ContainsKey(onRegistry, @"REGISTRY\MACHINE\SOFTWARE\Classes\VB6IDEMouseWheelAddin.Connect"));
+      Assert.True(OptionalRegistry.ContainsKey(onRegistry, @"REGISTRY\MACHINE\SOFTWARE\Classes\TypeLib\{1B45A1FF-B7A8-4D8D-9221-427693E491B2}"));
+      Assert.True(OptionalRegistry.ContainsKey(onRegistry, @"REGISTRY\MACHINE\SOFTWARE\Classes\Interface\{3AB8D407-9177-4E4D-B49F-F59B69E2FF54}"));
+      Assert.True(OptionalRegistry.ContainsKey(onRegistry, @"REGISTRY\MACHINE\SOFTWARE\Classes\.bas"));
+    }
+    finally
+    {
+      foreach (string directory in new[] { source, outputOff, outputOn })
+      {
+        if (Directory.Exists(directory))
+        {
+          Directory.Delete(directory, recursive: true);
+        }
+      }
+    }
+  }
+
+  [Fact]
+  public void Option_can_replace_several_files_and_keep_their_registry_keys()
+  {
+    string source = Path.Combine(Path.GetTempPath(), "sixpack-pack-src-" + Guid.NewGuid().ToString("n"));
+    string outputOff = Path.Combine(Path.GetTempPath(), "sixpack-pack-off-" + Guid.NewGuid().ToString("n"));
+    string outputOn = Path.Combine(Path.GetTempPath(), "sixpack-pack-on-" + Guid.NewGuid().ToString("n"));
+    Directory.CreateDirectory(source);
+    try
+    {
+      byte[] sp6 = Encoding.ASCII.GetBytes("sp6");
+      byte[] pack = Encoding.ASCII.GetBytes("pack-c2");
+      byte[] oldHeader = Encoding.ASCII.GetBytes("old");
+      byte[] sse = Encoding.ASCII.GetBytes("sse");
+      byte[] mmx = Encoding.ASCII.GetBytes("mmx");
+      string sp6Hash = HashBytes(sp6);
+      string packHash = HashBytes(pack);
+      string oldHash = HashBytes(oldHeader);
+      string sseHash = HashBytes(sse);
+      string mmxHash = HashBytes(mmx);
+      string compiler = "VC98/Bin/C2.DLL";
+      string header = "VC98/Include/xmmintrin.h";
+      string added = "VC98/Include/mmintrin.h";
+      const string Classes = @"REGISTRY\MACHINE\SOFTWARE\Classes";
+      PackageOption processorPack = new(
+        "processor-pack",
+        "Processor Pack",
+        "Replaces the compiler back end and adds intrinsic headers.",
+        "Include the Processor Pack",
+        [added],
+        [
+          new OptionReplacement(compiler, packHash, pack.Length),
+          new OptionReplacement(header, sseHash, sse.Length),
+        ],
+        [new OptionRegistryKey("Registry.dat", Classes, @"VB6IDEMouseWheelAddin.Connect")],
+        []);
+      MemoryInventory inventory = new(
+      [
+        new InventoryEntry(compiler, sp6Hash, sp6.Length, true),
+        new InventoryEntry(header, oldHash, oldHeader.Length, true),
+        new InventoryEntry(added, mmxHash, mmx.Length, false),
+      ]);
+      PackageOptionSelection offSelection = PackageOptionSelection.For([processorPack], []);
+      PackageOptionSelection onSelection = PackageOptionSelection.For([processorPack], [processorPack.Id]);
+      MatchService match = new(new UnusedOpener(), new Sha256FileHasher(), inventory);
+      MatchResult offMatch = match.Match([], null, default, offSelection);
+      Assert.Equal(2, offMatch.RequiredCount);
+      Assert.Contains(offMatch.Missing, entry => entry.RelativePath == compiler && entry.Sha256 == sp6Hash);
+      Assert.Contains(offMatch.Missing, entry => entry.RelativePath == header && entry.Sha256 == oldHash);
+      Assert.DoesNotContain(offMatch.Missing, entry => entry.RelativePath == added);
+      MatchResult onMatch = match.Match([], null, default, onSelection);
+      Assert.Equal(3, onMatch.RequiredCount);
+      Assert.Contains(onMatch.Missing, entry => entry.RelativePath == compiler && entry.Sha256 == packHash);
+      Assert.Contains(onMatch.Missing, entry => entry.RelativePath == header && entry.Sha256 == sseHash);
+      Assert.Contains(onMatch.Missing, entry => entry.RelativePath == added && entry.Required);
+
+      File.WriteAllBytes(Path.Combine(source, "sp6.bin"), sp6);
+      File.WriteAllBytes(Path.Combine(source, "pack.bin"), pack);
+      File.WriteAllBytes(Path.Combine(source, "old.bin"), oldHeader);
+      File.WriteAllBytes(Path.Combine(source, "sse.bin"), sse);
+      File.WriteAllBytes(Path.Combine(source, "mmx.bin"), mmx);
+      PackageBuilder builder = new(new SevenZipSourceOpener(), new Sha256FileHasher(), inventory);
+      PackageBuildResult off = builder.Build(new PackageBuildRequest([source], outputOff, "CN=Layout Test", Pack: false), offSelection, null);
+      Assert.Equal(sp6, File.ReadAllBytes(LayoutFile(off.LayoutDirectory, compiler)));
+      Assert.Equal(oldHeader, File.ReadAllBytes(LayoutFile(off.LayoutDirectory, header)));
+      Assert.False(File.Exists(LayoutFile(off.LayoutDirectory, added)));
+      string offRegistry = Path.Combine(off.LayoutDirectory, "Registry.dat");
+      Assert.False(OptionalRegistry.ContainsKey(offRegistry, Classes + @"\VB6IDEMouseWheelAddin.Connect"));
+      Assert.True(OptionalRegistry.ContainsKey(offRegistry, Classes + @"\TypeLib\{1B45A1FF-B7A8-4D8D-9221-427693E491B2}"));
+      Assert.True(OptionalRegistry.ContainsKey(offRegistry, Classes + @"\.bas"));
+
+      PackageBuildResult on = builder.Build(new PackageBuildRequest([source], outputOn, "CN=Layout Test", Pack: false), onSelection, null);
+      Assert.Equal(pack, File.ReadAllBytes(LayoutFile(on.LayoutDirectory, compiler)));
+      Assert.Equal(sse, File.ReadAllBytes(LayoutFile(on.LayoutDirectory, header)));
+      Assert.Equal(mmx, File.ReadAllBytes(LayoutFile(on.LayoutDirectory, added)));
+      string onRegistry = Path.Combine(on.LayoutDirectory, "Registry.dat");
+      Assert.True(OptionalRegistry.ContainsKey(onRegistry, Classes + @"\VB6IDEMouseWheelAddin.Connect"));
+      Assert.True(OptionalRegistry.ContainsKey(onRegistry, Classes + @"\.bas"));
+    }
+    finally
+    {
+      foreach (string directory in new[] { source, outputOff, outputOn })
+      {
+        if (Directory.Exists(directory))
+        {
+          Directory.Delete(directory, recursive: true);
+        }
+      }
+    }
+  }
+
+  [Fact]
+  public void Settings_keep_an_older_mouse_wheel_choice()
+  {
+    string path = Path.Combine(Path.GetTempPath(), "sixpack-settings-" + Guid.NewGuid().ToString("n") + ".json");
+    try
+    {
+      File.WriteAllText(path, """{ "MouseWheelAddin": true }""");
+      JsonSettingsStore stored = new(path);
+      Assert.Contains(PackageOptions.MouseWheelId, stored.EnabledOptions);
+      stored.SaveEnabledOptions([]);
+      JsonSettingsStore cleared = new(path);
+      Assert.Empty(cleared.EnabledOptions);
+
+      File.WriteAllText(path, """{ "MouseWheelAddin": true, "EnabledOptions": [] }""");
+      JsonSettingsStore listed = new(path);
+      Assert.Empty(listed.EnabledOptions);
+    }
+    finally
+    {
+      if (File.Exists(path))
+      {
+        File.Delete(path);
+      }
+    }
   }
 
   [Fact]
@@ -2112,6 +2317,17 @@ public class CoreTests
     Assert.Equal("b4893e0fbae52c19e0da0cd699fcf6ce066c91b7c1c12e36095709a32e3af6c0", dataAccess);
     Assert.Equal("431e2ad2db4abf794094a8765f77c36df5632ecc870cd344eb0afc49943232dd", sourceZip);
     AssertScratchIsClear();
+  }
+
+  private static string HashBytes(byte[] bytes)
+  {
+    using MemoryStream stream = new(bytes);
+    return new Sha256FileHasher().Hash(stream);
+  }
+
+  private static string LayoutFile(string layout, string relativePath)
+  {
+    return Path.Combine(layout, "VFS", relativePath.Replace('/', Path.DirectorySeparatorChar));
   }
 
   private static string? FindServicePack(string name)

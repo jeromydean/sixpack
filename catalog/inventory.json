@@ -12790,7 +12790,7 @@
       "path": "ProgramFilesX86/Microsoft Visual Studio/VB98/VB6IDEMouseWheelAddin.dll",
       "sha256": "dd5d0f9db6b3c1fc565551298bb39517d30406933bb37c3297705dae923eec14",
       "size": 36864,
-      "required": true
+      "required": false
     },
     {
       "path": "ProgramFilesX86/Microsoft Visual Studio/VB98/VBA6.DLL",

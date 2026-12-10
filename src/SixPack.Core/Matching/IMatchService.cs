@@ -30,7 +30,7 @@ public interface IMatchService
 {
   event EventHandler? RememberedCleared;
 
-  MatchResult Match(IReadOnlyList<string> sourcePaths, IProgress<MatchProgress>? progress = null, CancellationToken cancellationToken = default);
+  MatchResult Match(IReadOnlyList<string> sourcePaths, IProgress<MatchProgress>? progress = null, CancellationToken cancellationToken = default, IReadOnlyCollection<string>? enabledOptions = null);
 
   void ClearRemembered();
 }

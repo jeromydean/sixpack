@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SixPack.Core.Inventory;
 using SixPack.Core.Matching;
+using SixPack.Core.Options;
 using SixPack.Core.Settings;
 using SixPack.Services;
 
@@ -14,6 +15,7 @@ public partial class MatchViewModel : ViewModelBase
   private readonly ISettingsStore _settings;
   private readonly IWizardNavigator _navigator;
   private readonly IDialogService _dialogs;
+  private readonly IInventory _inventory;
   private IReadOnlyList<InventoryEntry> _missingEntries = [];
 
   public MatchViewModel(IMatchService match, ISettingsStore settings, IWizardNavigator navigator, IInventory inventory, IDialogService dialogs)
@@ -21,15 +23,47 @@ public partial class MatchViewModel : ViewModelBase
     _match = match;
     _settings = settings;
     _navigator = navigator;
+    _inventory = inventory;
     _dialogs = dialogs;
     Packages = MissingFileGuide.Packages.Select(note => new PackageNoteViewModel(note, SelectPackage)).ToArray();
     SelectPackage(Packages[0]);
     _match.RememberedCleared += OnRememberedCleared;
     if (inventory.IsPublished)
     {
-      RequiredCount = inventory.Entries.Count(entry => entry.Required);
+      RequiredCount = RequiredNow();
       RingText = $"0/{RequiredCount}";
-      Message = $"The catalog lists {RequiredCount:N0} required files. Add a folder, archive, disc image, or MSIX, then check.";
+      Message = IdleMessage();
+    }
+  }
+
+  public void ClearAfterOptionChange()
+  {
+    bool busy = IsBusy;
+    bool hadResult = _showingResult;
+    _resetGeneration++;
+    _scan?.Cancel();
+    if (hadResult || busy)
+    {
+      _showingResult = false;
+      FoundRequired = 0;
+      ShowLists = false;
+      _missingEntries = [];
+      Missing = [];
+      OnPropertyChanged(nameof(HasMissing));
+      ExportStatus = "";
+      ScanDetail = "";
+      CurrentFile = "";
+      Message = "An option changed, so this check was cleared. Check again.";
+    }
+
+    if (_inventory.IsPublished)
+    {
+      RequiredCount = RequiredNow();
+      RingText = $"0/{RequiredCount}";
+      if (!hadResult && !busy)
+      {
+        Message = IdleMessage();
+      }
     }
   }
 
@@ -115,7 +149,8 @@ public partial class MatchViewModel : ViewModelBase
     {
       IReadOnlyList<string> sources = _settings.Sources.ToArray();
       Progress<MatchProgress> progress = new(OnProgress);
-      MatchResult result = await Task.Run(() => _match.Match(sources, progress, cancellationToken), cancellationToken);
+      IReadOnlySet<string> enabledOptions = _settings.EnabledOptions;
+      MatchResult result = await Task.Run(() => _match.Match(sources, progress, cancellationToken, enabledOptions), cancellationToken);
       if (generation != _resetGeneration)
       {
         return;
@@ -251,6 +286,31 @@ public partial class MatchViewModel : ViewModelBase
     ScanDetail = "";
     CurrentFile = "";
     Message = "A source was removed, so this check was cleared. Check again.";
+  }
+
+  private int RequiredNow()
+  {
+    PackageOptionSelection selection = PackageOptionSelection.For(_settings.EnabledOptions);
+    int count = 0;
+    foreach (InventoryEntry entry in _inventory.Entries)
+    {
+      if (selection.Omits(entry.RelativePath))
+      {
+        continue;
+      }
+
+      if (selection.Apply(entry).Required)
+      {
+        count++;
+      }
+    }
+
+    return count;
+  }
+
+  private string IdleMessage()
+  {
+    return $"The catalog lists {RequiredCount:N0} required files. Add a folder, archive, disc image, or MSIX, then check.";
   }
 
   private void Apply(MatchResult result)

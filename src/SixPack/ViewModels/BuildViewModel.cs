@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SixPack.Core.Certificates;
 using SixPack.Core.Packaging;
+using SixPack.Core.Settings;
 using SixPack.Services;
 
 namespace SixPack.ViewModels;
@@ -18,15 +19,17 @@ public partial class BuildViewModel : ViewModelBase
   private readonly SourcesViewModel _sources;
   private readonly CertificateViewModel _certificate;
   private readonly IDialogService _dialogs;
+  private readonly ISettingsStore _settings;
   private readonly List<BuildLogLine> _lines = [];
 
-  public BuildViewModel(IPackageBuilder builder, ICertificateService certificates, SourcesViewModel sources, CertificateViewModel certificate, IDialogService dialogs)
+  public BuildViewModel(IPackageBuilder builder, ICertificateService certificates, SourcesViewModel sources, CertificateViewModel certificate, IDialogService dialogs, ISettingsStore settings)
   {
     _builder = builder;
     _certificates = certificates;
     _sources = sources;
     _certificate = certificate;
     _dialogs = dialogs;
+    _settings = settings;
     OutputDirectory = Path.Combine(
       Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
       "SixPack",
@@ -157,7 +160,7 @@ public partial class BuildViewModel : ViewModelBase
           }
         }
 
-        PackageBuildRequest request = new(sources, output, publisher, pfx, signingPassword, Version: version);
+        PackageBuildRequest request = new(sources, output, publisher, pfx, signingPassword, Version: version, EnabledOptions: _settings.EnabledOptions);
         return _builder.Build(request, progress);
       });
       AddLog(result.Message, isError: false, headline: true);

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SixPack.Core.Options;
 
 namespace SixPack.Core.Settings;
 
@@ -50,6 +51,17 @@ public sealed class JsonSettingsStore : ISettingsStore
     }
   }
 
+  public IReadOnlySet<string> EnabledOptions
+  {
+    get
+    {
+      lock (_gate)
+      {
+        return ReadEnabled();
+      }
+    }
+  }
+
   public void SaveCertificatePath(string? path)
   {
     lock (_gate)
@@ -57,6 +69,33 @@ public sealed class JsonSettingsStore : ISettingsStore
       _model.CertificatePath = path;
       Write();
     }
+  }
+
+  public void SaveEnabledOptions(IReadOnlyCollection<string> ids)
+  {
+    lock (_gate)
+    {
+      HashSet<string> enabled = new(ids, StringComparer.OrdinalIgnoreCase);
+      _model.EnabledOptions = enabled.ToList();
+      _model.MouseWheelAddin = enabled.Contains(PackageOptions.MouseWheelId);
+      Write();
+    }
+  }
+
+  private HashSet<string> ReadEnabled()
+  {
+    if (_model.EnabledOptions is not null)
+    {
+      return new HashSet<string>(_model.EnabledOptions, StringComparer.OrdinalIgnoreCase);
+    }
+
+    HashSet<string> migrated = new(StringComparer.OrdinalIgnoreCase);
+    if (_model.MouseWheelAddin)
+    {
+      migrated.Add(PackageOptions.MouseWheelId);
+    }
+
+    return migrated;
   }
 
   private SettingsModel Read()
@@ -93,5 +132,9 @@ public sealed class JsonSettingsStore : ISettingsStore
     public List<string> Sources { get; set; } = [];
 
     public string? CertificatePath { get; set; }
+
+    public bool MouseWheelAddin { get; set; }
+
+    public List<string>? EnabledOptions { get; set; }
   }
 }

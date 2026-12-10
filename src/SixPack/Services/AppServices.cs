@@ -30,6 +30,7 @@ public static class AppServices
     services.AddSingleton<IWizardNavigator, WizardNavigator>();
     services.AddSevenZipSourceOpener();
     services.AddSingleton<WelcomeViewModel>();
+    services.AddSingleton<OptionsViewModel>();
     services.AddSingleton<SourcesViewModel>();
     services.AddSingleton<MatchViewModel>();
     services.AddSingleton<CertificateViewModel>();

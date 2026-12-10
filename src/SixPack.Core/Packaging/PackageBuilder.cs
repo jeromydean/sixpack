@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using SixPack.Core.Hashing;
 using SixPack.Core.Inventory;
 using SixPack.Core.Matching;
+using SixPack.Core.Options;
 using SixPack.Core.Sources;
 
 namespace SixPack.Core.Packaging;
@@ -43,6 +44,11 @@ public sealed class PackageBuilder : IPackageBuilder
 
   public PackageBuildResult Build(PackageBuildRequest request, IProgress<PackageProgress>? progress = null)
   {
+    return Build(request, PackageOptionSelection.For(request.EnabledOptions), progress);
+  }
+
+  internal PackageBuildResult Build(PackageBuildRequest request, PackageOptionSelection selection, IProgress<PackageProgress>? progress)
+  {
     if (!_inventory.IsPublished)
     {
       throw new InvalidOperationException("The catalog is not published.");
@@ -64,7 +70,7 @@ public sealed class PackageBuilder : IPackageBuilder
     Directory.CreateDirectory(layout);
     LayoutWork work = new();
     Report(progress, "Writing generated files.", headline: true);
-    WriteGenerated(layout, work);
+    WriteGenerated(layout, work, selection);
     Report(progress, $"Wrote {work.Written:N0} generated files.", headline: true);
     CopySources(layout, request.SourcePaths, work, progress);
     Report(progress, "Checking Windows files.", headline: true);
@@ -82,7 +88,7 @@ public sealed class PackageBuilder : IPackageBuilder
     }
 
     Report(progress, "Writing the manifest and registry.", headline: true);
-    PackageIcons.Result icons = WritePackageFiles(layout, request, progress);
+    PackageIcons.Result icons = WritePackageFiles(layout, request, selection, progress);
     List<InventoryEntry> missing = MissingRequired(work);
     List<string> manifestGaps = MissingManifestFiles(layout);
     string? package = null;
@@ -102,33 +108,40 @@ public sealed class PackageBuilder : IPackageBuilder
     return new PackageBuildResult(layout, package, message, work.Written, missing);
   }
 
-  private void WriteGenerated(string layout, LayoutWork work)
+  private void WriteGenerated(string layout, LayoutWork work, PackageOptionSelection selection)
   {
     foreach (InventoryEntry entry in _inventory.Entries)
     {
-      if (EmptyFiles.CanCreate(entry))
+      if (selection.Omits(entry.RelativePath))
       {
-        WriteBytes(layout, entry.RelativePath, []);
+        continue;
+      }
+
+      InventoryEntry current = selection.Apply(entry);
+      if (EmptyFiles.CanCreate(current))
+      {
+        WriteBytes(layout, current.RelativePath, []);
         work.Written++;
         continue;
       }
 
-      byte[]? created = CreatedContent(entry);
+      byte[]? created = CreatedContent(current);
       if (created is not null)
       {
-        WriteBytes(layout, entry.RelativePath, created);
+        created = selection.AdjustText(current.RelativePath, created);
+        WriteBytes(layout, current.RelativePath, created);
         work.Written++;
         continue;
       }
 
-      string key = entry.Sha256.ToLowerInvariant();
+      string key = current.Sha256.ToLowerInvariant();
       if (!work.Pending.TryGetValue(key, out List<InventoryEntry>? list))
       {
         list = [];
         work.Pending.Add(key, list);
       }
 
-      list.Add(entry);
+      list.Add(current);
     }
 
     work.PendingHashes = work.Pending.Count;
@@ -259,7 +272,27 @@ public sealed class PackageBuilder : IPackageBuilder
     return written;
   }
 
-  private static PackageIcons.Result WritePackageFiles(string layout, PackageBuildRequest request, IProgress<PackageProgress>? progress)
+  private static void ApplyOptionRegistry(string layout, PackageOptionSelection selection)
+  {
+    Dictionary<string, List<OptionRegistryKey>> byHive = new(StringComparer.OrdinalIgnoreCase);
+    foreach (OptionRegistryKey key in selection.KeysToRemove)
+    {
+      if (!byHive.TryGetValue(key.HiveFile, out List<OptionRegistryKey>? keys))
+      {
+        keys = [];
+        byHive.Add(key.HiveFile, keys);
+      }
+
+      keys.Add(key);
+    }
+
+    foreach ((string hiveFile, List<OptionRegistryKey> keys) in byHive)
+    {
+      OptionalRegistry.Remove(Path.Combine(layout, hiveFile), keys);
+    }
+  }
+
+  private static PackageIcons.Result WritePackageFiles(string layout, PackageBuildRequest request, PackageOptionSelection selection, IProgress<PackageProgress>? progress)
   {
     string manifestPath = Path.Combine(layout, "AppxManifest.xml");
     using (Stream stream = PackageManifestTemplate.Open())
@@ -270,6 +303,7 @@ public sealed class PackageBuilder : IPackageBuilder
     CopyStream(PackageHiveTemplates.OpenRegistry(), Path.Combine(layout, "Registry.dat"));
     CopyStream(PackageHiveTemplates.OpenUser(), Path.Combine(layout, "User.dat"));
     CopyStream(PackageHiveTemplates.OpenUserClasses(), Path.Combine(layout, "UserClasses.dat"));
+    ApplyOptionRegistry(layout, selection);
     string manifest = File.ReadAllText(manifestPath);
     using (Stream logo = LogoTiles.Open())
     {

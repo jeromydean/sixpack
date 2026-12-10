@@ -42,10 +42,11 @@ The package logo is the SixPack suitcase. Each program's Start menu tile and fil
 
 ## Build a package
 
-1. Add the discs, service packs, and any other folders, archives, or MSIX packages on the Sources step.
-2. Run the match. SixPack compares hashes to the published catalog and lists what is still missing.
-3. Create or open a signing certificate.
-4. Build. A complete match is packed as `VisualStudio6Enterprise.msix` and signed with your PFX. The package version is on this screen and defaults to 1.0.0.0. Windows updates an installed package when that version is higher. Opening the package shows a dark install window with a gold accent and the suitcase centered. SixPack shows the path and can open that folder.
+1. On Options, leave the mouse-wheel add-in off unless you have `VB6IDEMouseWheelAddin.dll` from KB 837910. Turning it on registers that DLL and loads it when Visual Basic starts.
+2. Add the discs, service packs, and any other folders, archives, or MSIX packages on the Sources step.
+3. Run the match. SixPack compares hashes to the published catalog and lists what is still missing.
+4. Create or open a signing certificate.
+5. Build. A complete match is packed as `VisualStudio6Enterprise.msix` and signed with your PFX. The package version is on this screen and defaults to 1.0.0.0. Windows updates an installed package when that version is higher. Opening the package shows a dark install window with a gold accent and the suitcase centered. SixPack shows the path and can open that folder.
 
 The signed file is written to the output folder, `%LOCALAPPDATA%\SixPack\build` unless you choose another one.
 
