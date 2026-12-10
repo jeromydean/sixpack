@@ -9,6 +9,8 @@ public sealed record OptionRegistryKey(string HiveFile, string RootKey, string S
 
 public sealed record OptionTextLine(string RelativePath, string Line);
 
+public sealed record OptionRegistryValue(string HiveFile, string Key, string Name, uint Type, byte[] Data);
+
 public sealed record PackageOption(
   string Id,
   string Title,
@@ -17,7 +19,8 @@ public sealed record PackageOption(
   IReadOnlyList<string> AddedFiles,
   IReadOnlyList<OptionReplacement> Replacements,
   IReadOnlyList<OptionRegistryKey> RegistryKeys,
-  IReadOnlyList<OptionTextLine> TextLines);
+  IReadOnlyList<OptionTextLine> TextLines,
+  IReadOnlyList<OptionRegistryValue> RegistryValues);
 
 public static class PackageOptions
 {
@@ -39,9 +42,106 @@ public static class PackageOptions
       new OptionRegistryKey("Registry.dat", ClassesRoot, @"Interface\{3AB8D407-9177-4E4D-B49F-F59B69E2FF54}"),
       new OptionRegistryKey("Registry.dat", ClassesRoot, @"WOW6432Node\Interface\{3AB8D407-9177-4E4D-B49F-F59B69E2FF54}"),
     ],
-    [new OptionTextLine("Windows/VBAddin.INI", "VB6IDEMouseWheelAddin.Connect=3")]);
+    [new OptionTextLine("Windows/VBAddin.INI", "VB6IDEMouseWheelAddin.Connect=3")],
+    []);
 
-  public static IReadOnlyList<PackageOption> All { get; } = [MouseWheel];
+  public const string ProcessorPackId = "processor-pack";
+
+  private const string ServicePacksKey = @"REGISTRY\MACHINE\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\6.0\ServicePacks";
+
+  public static PackageOption ProcessorPack { get; } = new(
+    ProcessorPackId,
+    "Processor Pack",
+    "The Visual C++ 6.0 Processor Pack adds the MMX, SSE, and 3DNow! headers, the samples, and its own C2.DLL. The files come from vcpp5.exe. Leave this off unless you have that installer.",
+    "Include the Processor Pack",
+    ProcessorPackFileList(),
+    ProcessorPackReplacementList(),
+    [],
+    [],
+    [new OptionRegistryValue("Registry.dat", ServicePacksKey, "ProcessorPack", 1, [])]);
+
+  public static IReadOnlyList<PackageOption> All { get; } = [MouseWheel, ProcessorPack];
+
+  private static string[] ProcessorPackFileList()
+  {
+    return
+  [
+    "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/DISABLESIMD.REG",
+    "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/ENABLESIMD.REG",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/H2INC.ERR",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/H2INC.EXE",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/ML.ERR",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/ML.EXE",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/CRT/SRC/ALIGN.C",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/DVEC.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/EMMINTRIN.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/FVEC.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/IVEC.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/MM3DNOW.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/MMINTRIN.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/XMMINTRIN.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/MASMREF.DOC",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/PPREADME.HTM",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/PROCPACK.CHM",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/ADETECT.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/ADSP.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AMATH.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AMATRIX.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AMD3DX.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AMDLIB.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AQUAT.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/ATRANS.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AVECTOR.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/DETECT.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/DSP_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/IDSP.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/IMATH.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/IMATRX.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/IQUAT.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/ITRANS.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/IVECT.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/MATH_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/MATRX_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/QUAT_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/TESTLIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/TRANS_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/VECT_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/ADETECT.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/ADSP.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/AMATH.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/AMATRIX.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/AQUAT.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/ATRANS.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/AVECTOR.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/DETECT.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/DSP_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/IDSP.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/IMATH.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/IMATRX.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/INTRINSICS.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/IQUAT.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/ITRANS.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/IVECT.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/MATH_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/MATRX_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/QUAT_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/TESTLIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/TRANS_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/VECT_LIB.CPP",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/CPUID/CPUID.C",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/CPUID/CPUID.H",
+    "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/CPUID/MAIN.C",
+  ];
+  }
+
+  private static OptionReplacement[] ProcessorPackReplacementList()
+  {
+    return
+    [
+      new("ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/C2.DLL", "6c8e3988a5ccd69a9f9829b5c7512848d71c018b8d24be3928d7b00b5f79f231", 856113),
+      new("ProgramFilesX86/Microsoft Visual Studio/VC98/Include/MALLOC.H", "57ce000cb8f16cd4eefe76c2a1e92f6ecb139949b5e200c769e138954d4139c0", 4167),
+    ];
+  }
 }
 
 public sealed class PackageOptionSelection
@@ -130,6 +230,25 @@ public sealed class PackageOptionSelection
       }
 
       return keys;
+    }
+  }
+
+  public IReadOnlyList<OptionRegistryValue> ValuesToSet
+  {
+    get
+    {
+      List<OptionRegistryValue> values = [];
+      foreach (PackageOption option in _options)
+      {
+        if (!_enabled.Contains(option.Id))
+        {
+          continue;
+        }
+
+        values.AddRange(option.RegistryValues);
+      }
+
+      return values;
     }
   }
 

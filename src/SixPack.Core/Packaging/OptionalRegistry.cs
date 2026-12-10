@@ -101,6 +101,134 @@ internal static class OptionalRegistry
     File.Move(saved, hivePath, overwrite: true);
   }
 
+  public static void Set(string hivePath, IReadOnlyList<OptionRegistryValue> values)
+  {
+    if (values.Count == 0)
+    {
+      return;
+    }
+
+    string saved = hivePath + ".new";
+    if (File.Exists(saved))
+    {
+      File.Delete(saved);
+    }
+
+    if (Native.OROpenHive(hivePath, out IntPtr hive) != 0)
+    {
+      throw new InvalidOperationException("The package registry could not be opened.");
+    }
+
+    bool wrote = false;
+    try
+    {
+      foreach (OptionRegistryValue value in values)
+      {
+        if (Native.OROpenKey(hive, value.Key, out IntPtr key) != 0)
+        {
+          throw new InvalidOperationException($"The package registry has no {value.Key} key.");
+        }
+
+        try
+        {
+          byte[]? data = value.Data.Length == 0 ? null : value.Data;
+          int code = Native.ORSetValue(key, value.Name, value.Type, data, (uint)value.Data.Length);
+          if (code != 0)
+          {
+            throw new InvalidOperationException($"The package registry value {value.Name} could not be written ({code}).");
+          }
+        }
+        finally
+        {
+          Native.ORCloseKey(key);
+        }
+      }
+
+      int saveCode = Native.ORSaveHive(hive, saved, 6, 1);
+      if (saveCode != 0)
+      {
+        throw new InvalidOperationException($"The package registry could not be saved ({saveCode}).");
+      }
+
+      wrote = true;
+    }
+    finally
+    {
+      Native.ORCloseHive(hive);
+      if (!wrote && File.Exists(saved))
+      {
+        File.Delete(saved);
+      }
+    }
+
+    File.Move(saved, hivePath, overwrite: true);
+  }
+
+  public static bool TryRead(string hivePath, string keyPath, string name, out uint type, out byte[] data)
+  {
+    type = 0;
+    data = [];
+    if (Native.OROpenHive(hivePath, out IntPtr hive) != 0)
+    {
+      return false;
+    }
+
+    try
+    {
+      if (Native.OROpenKey(hive, keyPath, out IntPtr key) != 0)
+      {
+        return false;
+      }
+
+      try
+      {
+        uint size = 0;
+        int code = Native.ORGetValue(key, null, name, out type, null, ref size);
+        if (code == 2)
+        {
+          return false;
+        }
+
+        if (code != 0 && code != 234)
+        {
+          return false;
+        }
+
+        if (size == 0)
+        {
+          data = [];
+          return code == 0;
+        }
+
+        byte[] buffer = new byte[size];
+        code = Native.ORGetValue(key, null, name, out type, buffer, ref size);
+        if (code != 0)
+        {
+          return false;
+        }
+
+        if (size == buffer.Length)
+        {
+          data = buffer;
+        }
+        else
+        {
+          data = buffer[..(int)size];
+        }
+
+        return true;
+      }
+      finally
+      {
+        Native.ORCloseKey(key);
+      }
+    }
+    finally
+    {
+      Native.ORCloseHive(hive);
+    }
+  }
+
   private static void DeleteTree(IntPtr parent, string path)
   {
     if (Native.OROpenKey(parent, path, out IntPtr key) != 0)
@@ -202,6 +330,12 @@ internal static class OptionalRegistry
 
     [DllImport("offreg.dll", CharSet = CharSet.Unicode)]
     public static extern int ORDeleteKey(IntPtr key, string subKey);
+
+    [DllImport("offreg.dll", CharSet = CharSet.Unicode)]
+    public static extern int ORSetValue(IntPtr key, string name, uint type, byte[]? data, uint size);
+
+    [DllImport("offreg.dll", CharSet = CharSet.Unicode)]
+    public static extern int ORGetValue(IntPtr key, string? subKey, string? value, out uint type, byte[]? data, ref uint size);
 
     [DllImport("offreg.dll", CharSet = CharSet.Unicode)]
     public static extern int ORSaveHive(IntPtr hive, string path, uint major, uint minor);

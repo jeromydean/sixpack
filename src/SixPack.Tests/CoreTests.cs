@@ -742,6 +742,11 @@ public class CoreTests
     Assert.Contains("VB6MouseWheel.exe", wheel, StringComparison.Ordinal);
     Assert.Contains("837910", wheel, StringComparison.Ordinal);
 
+    string pack = MissingFileGuide.WhereToLook("ProgramFilesX86/Microsoft Visual Studio/VC98/Include/MMINTRIN.H");
+    Assert.Contains("vcpp5.exe", pack, StringComparison.Ordinal);
+    string compiler = MissingFileGuide.WhereToLook("ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/C2.DLL");
+    Assert.Contains("vcpp5.exe", compiler, StringComparison.Ordinal);
+
     string control = MissingFileGuide.WhereToLook("SystemX86/mscomctl.OCX");
     Assert.Contains("KB3096896", control, StringComparison.Ordinal);
     Assert.Contains("VB60SP6-KB3096896-x86-ENU.msi", control, StringComparison.Ordinal);
@@ -996,6 +1001,7 @@ public class CoreTests
           new OptionReplacement(header, sseHash, sse.Length),
         ],
         [new OptionRegistryKey("Registry.dat", Classes, @"VB6IDEMouseWheelAddin.Connect")],
+        [],
         []);
       MemoryInventory inventory = new(
       [
@@ -1048,6 +1054,75 @@ public class CoreTests
         {
           Directory.Delete(directory, recursive: true);
         }
+      }
+    }
+  }
+
+  [Fact]
+  public void Processor_pack_stays_off_until_selected()
+  {
+    CatalogInventory inventory = new();
+    InventoryEntry compiler = inventory.Entries.Single(entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/C2.DLL");
+    Assert.Equal("3f2b5f43e3172d38651886bd2599957298d9fa42d06684a752e381c17572b12f", compiler.Sha256);
+    Assert.Equal(737329, compiler.Size);
+    Assert.True(compiler.Required);
+    InventoryEntry floating = inventory.Entries.Single(entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/FPIEEE.H");
+    Assert.Equal("6cea45ca567416a5a74065194220e198644ad1f095cbcc6ba095ffd63f7e1a0d", floating.Sha256);
+    Assert.Equal(6603, floating.Size);
+    PackageOptionSelection off = PackageOptionSelection.For([]);
+    PackageOptionSelection on = PackageOptionSelection.For([PackageOptions.ProcessorPackId]);
+    Assert.Equal(compiler.Sha256, off.Apply(compiler).Sha256);
+    InventoryEntry packed = on.Apply(compiler);
+    Assert.Equal("6c8e3988a5ccd69a9f9829b5c7512848d71c018b8d24be3928d7b00b5f79f231", packed.Sha256);
+    Assert.Equal(856113, packed.Size);
+    string intrinsic = "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/MMINTRIN.H";
+    Assert.True(off.Omits(intrinsic));
+    Assert.False(on.Omits(intrinsic));
+    InventoryEntry added = inventory.Entries.Single(entry => entry.RelativePath == intrinsic);
+    Assert.False(added.Required);
+    Assert.Equal("bbfdf88c4212d2ff82510a619b8aeba0c8132da9019b08f1578754ea328d860f", added.Sha256);
+    Assert.Equal(5680, added.Size);
+    Assert.True(on.Apply(added).Required);
+    InventoryEntry assembler = inventory.Entries.Single(entry => entry.RelativePath == "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/H2INC.EXE");
+    Assert.Equal("5ee5330c081cdad5d05ccc81b28434de0f51c4527009934a20379f18e0c115b4", assembler.Sha256);
+    Assert.Equal(249344, assembler.Size);
+    Assert.Equal(65, PackageOptions.ProcessorPack.AddedFiles.Count);
+    Assert.Equal(2, PackageOptions.ProcessorPack.Replacements.Count);
+    foreach (string path in PackageOptions.ProcessorPack.AddedFiles)
+    {
+      Assert.False(inventory.Entries.Single(entry => entry.RelativePath == path).Required);
+      Assert.True(off.Omits(path));
+      Assert.False(on.Omits(path));
+    }
+
+    Assert.DoesNotContain(PackageOptions.ProcessorPack.AddedFiles, path => path.EndsWith("FPIEEE.H", StringComparison.OrdinalIgnoreCase));
+    Assert.DoesNotContain(PackageOptions.ProcessorPack.Replacements, replacement => replacement.RelativePath.EndsWith("FPIEEE.H", StringComparison.OrdinalIgnoreCase));
+    string hive = Path.Combine(Path.GetTempPath(), "sixpack-pp-" + Guid.NewGuid().ToString("n") + ".dat");
+    try
+    {
+      using (Stream input = PackageHiveTemplates.OpenRegistry())
+      using (FileStream output = File.Create(hive))
+      {
+        input.CopyTo(output);
+      }
+
+      string key = PackageOptions.ProcessorPack.RegistryValues[0].Key;
+      Assert.False(OptionalRegistry.TryRead(hive, key, "ProcessorPack", out _, out _));
+      OptionalRegistry.Set(hive, PackageOptions.ProcessorPack.RegistryValues);
+      Assert.True(OptionalRegistry.TryRead(hive, key, "ProcessorPack", out uint type, out byte[] data));
+      Assert.Equal(1u, type);
+      Assert.Empty(data);
+      Assert.True(OptionalRegistry.TryRead(hive, key, "latest", out uint latestType, out byte[] latest));
+      Assert.Equal(4u, latestType);
+      Assert.Equal(6, BitConverter.ToInt32(latest));
+      Assert.True(OptionalRegistry.TryRead(hive, key, "sp6", out _, out _));
+      Assert.True(OptionalRegistry.TryRead(hive, key, "sp5", out _, out _));
+    }
+    finally
+    {
+      if (File.Exists(hive))
+      {
+        File.Delete(hive);
       }
     }
   }

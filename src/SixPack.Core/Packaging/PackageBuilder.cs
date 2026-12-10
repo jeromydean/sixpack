@@ -290,6 +290,23 @@ public sealed class PackageBuilder : IPackageBuilder
     {
       OptionalRegistry.Remove(Path.Combine(layout, hiveFile), keys);
     }
+
+    Dictionary<string, List<OptionRegistryValue>> valuesByHive = new(StringComparer.OrdinalIgnoreCase);
+    foreach (OptionRegistryValue value in selection.ValuesToSet)
+    {
+      if (!valuesByHive.TryGetValue(value.HiveFile, out List<OptionRegistryValue>? values))
+      {
+        values = [];
+        valuesByHive.Add(value.HiveFile, values);
+      }
+
+      values.Add(value);
+    }
+
+    foreach ((string hiveFile, List<OptionRegistryValue> values) in valuesByHive)
+    {
+      OptionalRegistry.Set(Path.Combine(layout, hiveFile), values);
+    }
   }
 
   private static PackageIcons.Result WritePackageFiles(string layout, PackageBuildRequest request, PackageOptionSelection selection, IProgress<PackageProgress>? progress)

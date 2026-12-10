@@ -4,7 +4,7 @@
   "version": "1.0.0.0",
   "architecture": "x64",
   "root": "VFS",
-  "fileCount": 7542,
+  "fileCount": 7597,
   "files": [
     {
       "path": "AppData/Microsoft/Visual Studio/toolbox.tbd",
@@ -45197,6 +45197,396 @@
       "sha256": "2c4d853943e15e28c179582e0465f8752e01fb85aaa08618ca84573be94465c2",
       "size": 126,
       "required": true
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/DISABLESIMD.REG",
+      "sha256": "21b1ed41038e7fdb73ba1bac13e1b019872533870764428e0baedf93e3363c29",
+      "size": 106,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/Common/MSDev98/Bin/ENABLESIMD.REG",
+      "sha256": "c002574c5f65152d7cabe8dc27ab7dd6a65247027591d712f3c64b1bdb1693d0",
+      "size": 106,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/H2INC.ERR",
+      "sha256": "3f989ba5326138ef0db961e31b3748c1638d7e946fea753e95c3dde2f7c4e57b",
+      "size": 21880,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/H2INC.EXE",
+      "sha256": "5ee5330c081cdad5d05ccc81b28434de0f51c4527009934a20379f18e0c115b4",
+      "size": 249344,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/ML.ERR",
+      "sha256": "93d661fc19a87c86337954723016c9a36a0da04e272461d40e4741d877c3aecd",
+      "size": 9687,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Bin/ML.EXE",
+      "sha256": "3e4968acb7ae6ee5059e7a5a39dd0a0a25a3abfbe2b0dd5c41199f7d4987b277",
+      "size": 385072,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/CRT/SRC/ALIGN.C",
+      "sha256": "4e1449298b877db0beb514e6d9629e0ef955bb5662e6f70df8bdf86d13302b4b",
+      "size": 9122,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/DVEC.H",
+      "sha256": "48a30dd1c1b4906e5825380086fbd9280ef6c0823410481796e20b159708f291",
+      "size": 42955,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/EMMINTRIN.H",
+      "sha256": "83ddfb6e0ac4052e99dae451573547300014064b024e75e62a22660a9fbcf471",
+      "size": 13015,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/FVEC.H",
+      "sha256": "ca0d4e724d5bcd493246bd6ae37f304d33c55787809e22419af36ef0bcafb4bc",
+      "size": 16652,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/IVEC.H",
+      "sha256": "1468e4d80dbe402b381d53ab3de494302739f602e2a9b9769b46adc53261d160",
+      "size": 32623,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/MM3DNOW.H",
+      "sha256": "fdef881170bd3ac0ca93fadb4627829a2bc63601c80979c0a7f2aa2f03fbcbe7",
+      "size": 1549,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/MMINTRIN.H",
+      "sha256": "bbfdf88c4212d2ff82510a619b8aeba0c8132da9019b08f1578754ea328d860f",
+      "size": 5680,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Include/XMMINTRIN.H",
+      "sha256": "d050d52ad156c5c0300770fe26042ce02d0df1a41f503f39813a2b2fdc45a2d4",
+      "size": 17327,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/MASMREF.DOC",
+      "sha256": "b0f4d2c853ef30322002d5625fe00913615b575090ef1e70ee76e06608e6fb8f",
+      "size": 513536,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/PPREADME.HTM",
+      "sha256": "a0e697907916d9b56221dc96c65b02047683cbd76340048f729ff3b74f71bbea",
+      "size": 22709,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/PROCPACK.CHM",
+      "sha256": "73c9dacaed910d8e4d7c1dc292e3b01c368cdbf388f78a5bb0dbfc1297512474",
+      "size": 227307,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/ADETECT.H",
+      "sha256": "7d1c6faa6566c493f87c928e6b1ba1c8f936ba4265a6753522005032410e3946",
+      "size": 6725,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/ADSP.H",
+      "sha256": "84a60e52c6ff40182b0570a22cb885d89c814b7331c96e4c6c7ee316a955d07b",
+      "size": 4534,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AMATH.H",
+      "sha256": "948f8edad2a61090e35c2712cde50677ee84dec9c985b5727f4830d57c77f96b",
+      "size": 3353,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AMATRIX.H",
+      "sha256": "f1874bb7e43ad606f6709145e7f0ff9e20f7c58aa433a952831d6ce119e10e93",
+      "size": 2667,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AMD3DX.H",
+      "sha256": "c0f6bc4eb7e124f3a08c76f11067783f55af357cb598f252718962407ad13fca",
+      "size": 52438,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AMDLIB.H",
+      "sha256": "6ed8107290191cc276ce4af07b687d14516f48a4dc2ea4ca47b3dde4390dee30",
+      "size": 2097,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AQUAT.H",
+      "sha256": "bb167a9c4f363703b4753410c9b610f46516199a683b880f26e732b7d12d039e",
+      "size": 3610,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/ATRANS.H",
+      "sha256": "ddc16b4cc31534c156792336a81753460b3d653c9c5a2951437b355819f3c76a",
+      "size": 3296,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/AVECTOR.H",
+      "sha256": "ba31c9014d28e54cb87e9c7abc20fc5d42177d4dfaf95dfadb8ce6001c04ef49",
+      "size": 3181,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/DETECT.CPP",
+      "sha256": "30813007a2c7ceea98ade79eb5a51f13556e85218d7316e38d3af84aaa1815ba",
+      "size": 20575,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/DSP_LIB.CPP",
+      "sha256": "369acc20b983ee73566199750b7df481451aade702e7968d2ef7b85ccfe66703",
+      "size": 15772,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/IDSP.CPP",
+      "sha256": "2db407dc8825ba1e4673172e0bee41d314a1b2121f762dc26b41166211a80d26",
+      "size": 40781,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/IMATH.CPP",
+      "sha256": "d5ef8363477ad19ce8efa1dca5bc3a51f851cd1b36e91dd94149b23d846529cc",
+      "size": 58188,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/IMATRX.CPP",
+      "sha256": "2cc250c7a8d6ab10a25f45e3af641804c1dea65ffe75b945f4dfb51196f66695",
+      "size": 27889,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/IQUAT.CPP",
+      "sha256": "1b888a75a64a8ce086ea3a96812558c1cafd7e545c965f2a23a46d7ab39e920d",
+      "size": 33664,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/ITRANS.CPP",
+      "sha256": "8156ff753b6aa970a8679f3dfc8e6b08653e6fb412231daec67e8583da6ce1fb",
+      "size": 23507,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/IVECT.CPP",
+      "sha256": "0239e6a206618c3b7fb31e6f2161303344fba2099f877894933cbf510aa5dda8",
+      "size": 13042,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/MATH_LIB.CPP",
+      "sha256": "3b8f4fa91086fec2b2c4e9a681c2e19f331091648e2cd80a213dd4dbbf8bd653",
+      "size": 20939,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/MATRX_LIB.CPP",
+      "sha256": "074e1bdbe449c1f6df9610957cb9aabae72b0d83ae3406226f62cbeafcd16956",
+      "size": 16273,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/QUAT_LIB.CPP",
+      "sha256": "b161f43e188a13c4a19af07a39bfce541d25110508f0ca53550060247f386057",
+      "size": 20466,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/TESTLIB.CPP",
+      "sha256": "79b2402ab68392b8c866ee790f26cd37342733eadc5cc7b3746f2a2d6bb59a06",
+      "size": 31119,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/TRANS_LIB.CPP",
+      "sha256": "ff0bd785d6463739fc04fe00036b3a427fd248cb7668d1bf5b6d060f2f5dbec3",
+      "size": 8089,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Asdk/VECT_LIB.CPP",
+      "sha256": "2d76a80904c0ce76531cd07df3003488a33f18ac0c6df9e059a2d0f326aeb36d",
+      "size": 7998,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/ADETECT.H",
+      "sha256": "7d1c6faa6566c493f87c928e6b1ba1c8f936ba4265a6753522005032410e3946",
+      "size": 6725,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/ADSP.H",
+      "sha256": "63f90013cbebdca115c76f0bf7545fe04310762b50fa044ced0e35b9c29252ad",
+      "size": 4532,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/AMATH.H",
+      "sha256": "9faeeb5aeb1143107d8c109030ae861f215a805a824d5362ab3c253ae4b1df88",
+      "size": 3457,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/AMATRIX.H",
+      "sha256": "6e4bf33b271b17ce19471b7c3a719636ba55e83efb779313193456a77cce2adc",
+      "size": 2668,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/AQUAT.H",
+      "sha256": "bb167a9c4f363703b4753410c9b610f46516199a683b880f26e732b7d12d039e",
+      "size": 3610,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/ATRANS.H",
+      "sha256": "ddc16b4cc31534c156792336a81753460b3d653c9c5a2951437b355819f3c76a",
+      "size": 3296,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/AVECTOR.H",
+      "sha256": "ba31c9014d28e54cb87e9c7abc20fc5d42177d4dfaf95dfadb8ce6001c04ef49",
+      "size": 3181,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/DETECT.CPP",
+      "sha256": "30813007a2c7ceea98ade79eb5a51f13556e85218d7316e38d3af84aaa1815ba",
+      "size": 20575,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/DSP_LIB.CPP",
+      "sha256": "05bd6af515fe0c08544694e5f8b4be432725f485ba9e062d9216c5da4b817659",
+      "size": 15723,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/IDSP.CPP",
+      "sha256": "782bfb5697e0af8f18ba24870720bcd9eedded0714adcb9ca730365446d10273",
+      "size": 35084,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/IMATH.CPP",
+      "sha256": "7081c24ef6ef6fb5837e26d865103b47eda98be36667bf080fc1af67fc637005",
+      "size": 58053,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/IMATRX.CPP",
+      "sha256": "ee15723128da8a2c98a6ce7f961579ff45689a7159c115c11fb62b2b40e0a256",
+      "size": 32369,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/INTRINSICS.H",
+      "sha256": "434b091e33d8eca4fe94e8f5cce2ad1001f722a7e75e6abb4d8ed6e62c5fe62c",
+      "size": 2022,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/IQUAT.CPP",
+      "sha256": "bdf3bcdaf3e37f022a5ae41f2f1f98aed2322445e648a4bf8a89c54ee0d58403",
+      "size": 27418,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/ITRANS.CPP",
+      "sha256": "a08eb9352948aa0fa185f1caa6ae8bb04b990d2626b81a545594a53eb137a3a3",
+      "size": 22015,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/IVECT.CPP",
+      "sha256": "61e73c8727b741bd1e6910fdfa16552ed06f77af4766128ecfc9ae9506a71d34",
+      "size": 11529,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/MATH_LIB.CPP",
+      "sha256": "c769ea8b5788722e9eabe9641ba9e36320e470cbc09472abc77234500b5556a5",
+      "size": 20934,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/MATRX_LIB.CPP",
+      "sha256": "074e1bdbe449c1f6df9610957cb9aabae72b0d83ae3406226f62cbeafcd16956",
+      "size": 16273,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/QUAT_LIB.CPP",
+      "sha256": "b161f43e188a13c4a19af07a39bfce541d25110508f0ca53550060247f386057",
+      "size": 20466,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/TESTLIB.CPP",
+      "sha256": "1e29a86a310e4dfbd4433831a7fa194d2b9403ca8582383251b54730e295e931",
+      "size": 31197,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/TRANS_LIB.CPP",
+      "sha256": "ff0bd785d6463739fc04fe00036b3a427fd248cb7668d1bf5b6d060f2f5dbec3",
+      "size": 8089,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/Amd/Isdk/VECT_LIB.CPP",
+      "sha256": "b05ad786b95758a60d3d6177aeabec4f2b59fc56cac08b0fd6694aea8c7badd8",
+      "size": 7976,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/CPUID/CPUID.C",
+      "sha256": "7b5aa2f451935ccc371981a03e737c371011ffd5f98783948124f52cddc44009",
+      "size": 8967,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/CPUID/CPUID.H",
+      "sha256": "cdc799202b055c5f22131559f75e332de69abfa9413d421b20d38fad143f49ac",
+      "size": 1041,
+      "required": false
+    },
+    {
+      "path": "ProgramFilesX86/Microsoft Visual Studio/VC98/Samples/CPUID/MAIN.C",
+      "sha256": "05bcaa9c626c97529c34c4ba553ec73e5b2ebdd667836346b9fa0ce8ef9559be",
+      "size": 859,
+      "required": false
     }
   ]
 }

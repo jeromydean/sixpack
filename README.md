@@ -42,7 +42,7 @@ The package logo is the SixPack suitcase. Each program's Start menu tile and fil
 
 ## Build a package
 
-1. On Options, leave the mouse-wheel add-in off unless you have `VB6IDEMouseWheelAddin.dll` from KB 837910. Turning it on registers that DLL and loads it when Visual Basic starts.
+1. On Options, leave the mouse-wheel add-in off unless you have `VB6IDEMouseWheelAddin.dll` from KB 837910. Turning it on registers that DLL and loads it when Visual Basic starts. Leave the Processor Pack off unless you have `vcpp5.exe`. Turning it on takes the intrinsic headers, samples, and compiler back end from that installer.
 2. Add the discs, service packs, and any other folders, archives, or MSIX packages on the Sources step.
 3. Run the match. SixPack compares hashes to the published catalog and lists what is still missing.
 4. Create or open a signing certificate.

@@ -1,5 +1,6 @@
 using System.Text;
 using SixPack.Core.Inventory;
+using SixPack.Core.Options;
 
 namespace SixPack.Core.Matching;
 
@@ -37,6 +38,11 @@ public static class MissingFileGuide
     if (name.Equals("VB6IDEMouseWheelAddin.dll", StringComparison.OrdinalIgnoreCase))
     {
       return "KB 837910, inside VB6MouseWheel.exe (also called \"VB6 Mouse Wheel.exe\"). Microsoft removed this download; search that file name.";
+    }
+
+    if (IsProcessorPack(relativePath))
+    {
+      return "vcpp5.exe, the Visual C++ 6.0 Processor Pack. Add that installer as a source and turn the Processor Pack option on. C2.DLL and MALLOC.H keep their Service Pack 6 bytes when the option is off.";
     }
 
     if (CreatedFiles.IsCreatedName(relativePath))
@@ -113,6 +119,27 @@ public static class MissingFileGuide
 
     text.AppendLine();
     return text.ToString();
+  }
+
+  private static bool IsProcessorPack(string relativePath)
+  {
+    foreach (string path in PackageOptions.ProcessorPack.AddedFiles)
+    {
+      if (path.Equals(relativePath, StringComparison.OrdinalIgnoreCase))
+      {
+        return true;
+      }
+    }
+
+    foreach (OptionReplacement replacement in PackageOptions.ProcessorPack.Replacements)
+    {
+      if (replacement.RelativePath.Equals(relativePath, StringComparison.OrdinalIgnoreCase))
+      {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   private static int Rank(InventoryEntry entry)
